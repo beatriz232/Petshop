@@ -1,0 +1,178 @@
+# 🐾 Sistema do Pet Shop
+
+Sistema simples para registrar as vendas do pet shop, acompanhar o fechamento do mês e controlar as contas a receber (vendas "A prazo"). Funciona no computador e no celular.
+
+**O que ele faz:**
+
+- **Vendas**: registrar uma venda com vários itens (em "un" ou em "kg"), forma de pagamento e cliente. Ao lado aparecem o total do dia, o total por forma de pagamento e a lista das vendas. Dá para ver qualquer outro dia.
+- **Mês**: mostra o fechamento do mês (total, número de vendas, ticket médio, quanto entrou no caixa, total a prazo, gráfico por dia, produtos que mais venderam) e tem o botão **Baixar planilha do mês**, que gera um arquivo para abrir no Excel.
+- **A receber**: mostra quem está devendo e quanto, e permite registrar pagamentos (parciais ou "quitar tudo").
+- **Lixeira**: o que for excluído vai para cá e pode ser restaurado. **Nada é apagado de verdade.**
+
+Não tem controle de estoque nem cadastro de produtos: você digita o nome do produto na hora, e o sistema sugere os nomes que já usou antes, com o último preço.
+
+---
+
+## O que você vai precisar
+
+1. Uma conta gratuita no **Supabase** (o banco de dados): https://supabase.com
+2. Uma conta gratuita na **Vercel** (para colocar o site no ar): https://vercel.com
+3. Uma conta gratuita no **GitHub** (a Vercel puxa o código de lá): https://github.com
+4. O **Node.js** instalado no computador (versão 18 ou mais nova): https://nodejs.org — baixe a versão "LTS" e instale clicando em "Avançar".
+
+---
+
+## Passo 1 — Criar o projeto no Supabase
+
+1. Entre em https://supabase.com e faça login.
+2. Clique em **New project**.
+3. Dê um nome (ex.: `petshop`), crie uma **senha do banco** (anote em lugar seguro) e escolha a região **South America (São Paulo)**.
+4. Clique em **Create new project** e espere uns 2 minutos até ele ficar pronto.
+
+## Passo 2 — Criar as tabelas (rodar o SQL)
+
+1. No menu da esquerda do Supabase, clique em **SQL Editor**.
+2. Clique em **New query** (nova consulta).
+3. Abra o arquivo **`supabase.sql`** (que está nesta pasta) num editor de texto, copie **todo** o conteúdo e cole na tela do Supabase.
+4. Clique em **Run** (ou aperte Ctrl+Enter).
+5. Deve aparecer **"Success. No rows returned"**. Pronto, o banco está criado.
+
+> Se precisar, pode rodar esse arquivo de novo: ele não apaga nada.
+
+## Passo 3 — Criar o usuário do dono da loja
+
+O sistema só funciona com login. Você cria o usuário pelo painel do Supabase:
+
+1. No menu da esquerda, clique em **Authentication** → **Users**.
+2. Clique em **Add user** → **Create new user**.
+3. Digite o **e-mail** e uma **senha** para o dono da loja.
+4. Marque a opção **Auto Confirm User** (para não precisar confirmar por e-mail).
+5. Clique em **Create user**.
+
+**Importante (segurança):** impeça que estranhos criem conta sozinhos:
+
+1. Vá em **Authentication** → **Sign In / Providers** (em algumas versões: **Providers** ou **Settings**).
+2. **Desligue** a opção **Allow new users to sign up** e salve.
+
+Assim, só quem você cadastrar no passo acima consegue entrar.
+
+## Passo 4 — Pegar as chaves e colocar no arquivo `.env`
+
+1. No Supabase, clique em **Project Settings** (engrenagem) → **API** (ou **Data API** / **API Keys**).
+2. Copie:
+   - a **Project URL** (algo como `https://abcdefgh.supabase.co`)
+   - a chave **anon public** (ou **publishable key**, que começa com `sb_publishable_`).
+   - ⚠️ **Nunca** use a chave `service_role` / `secret` no site.
+3. Nesta pasta do projeto, faça uma cópia do arquivo **`.env.example`** e renomeie a cópia para **`.env`**.
+4. Abra o `.env` e preencha:
+
+```
+VITE_SUPABASE_URL=https://abcdefgh.supabase.co
+VITE_SUPABASE_ANON_KEY=cole-aqui-a-chave-anon
+```
+
+5. Salve o arquivo.
+
+## Passo 5 — Rodar no seu computador
+
+1. Abra o terminal nesta pasta (no Windows: abra a pasta no Explorador, clique na barra de endereço, digite `cmd` e aperte Enter).
+2. Na primeira vez, instale as dependências:
+
+```
+npm install
+```
+
+3. Para abrir o sistema:
+
+```
+npm run dev
+```
+
+4. Abra no navegador o endereço que aparecer (normalmente **http://localhost:5173**) e entre com o e-mail e senha do Passo 3.
+
+Para parar, volte ao terminal e aperte **Ctrl+C**.
+
+## Passo 6 — Publicar na Vercel (colocar na internet)
+
+### 6.1 — Enviar o código para o GitHub
+
+1. Entre em https://github.com e crie um repositório novo (botão **New**), por exemplo `petshop`. Pode deixar como **Private**.
+2. No terminal, dentro da pasta do projeto, rode (troque `SEU-USUARIO`):
+
+```
+git init
+git add .
+git commit -m "Primeira versão"
+git branch -M main
+git remote add origin https://github.com/SEU-USUARIO/petshop.git
+git push -u origin main
+```
+
+> O arquivo `.env` **não** vai para o GitHub (ele está no `.gitignore`), e isso é o correto.
+
+### 6.2 — Criar o site na Vercel
+
+1. Entre em https://vercel.com com sua conta do GitHub.
+2. Clique em **Add New…** → **Project** e escolha o repositório `petshop` → **Import**.
+3. A Vercel reconhece sozinha que é um projeto **Vite**. Não precisa mudar nada no build.
+4. Abra **Environment Variables** e adicione as mesmas duas variáveis do `.env`:
+   - `VITE_SUPABASE_URL` = sua Project URL
+   - `VITE_SUPABASE_ANON_KEY` = sua chave anon
+5. Clique em **Deploy** e espere 1 minuto.
+6. Pronto! A Vercel mostra o endereço do site (ex.: `https://petshop-xyz.vercel.app`). Abra no celular e, se quiser, use **"Adicionar à tela inicial"** no navegador para virar um atalho.
+
+Sempre que você fizer `git push` com alterações, a Vercel atualiza o site sozinha.
+
+> Se mudar as variáveis na Vercel depois, vá em **Deployments** → **⋯** → **Redeploy** para elas valerem.
+
+---
+
+## Como usar no dia a dia
+
+**Registrar uma venda**
+1. Na aba **Vendas**, digite o nome do produto. Se já vendeu antes, o sistema sugere o nome e preenche o último preço e a unidade.
+2. Escolha **un** (unidade) ou **kg**. Em kg, use vírgula: `0,5` ou `2,350`.
+3. Use **+ Adicionar item** para mais produtos.
+4. Escolha a forma de pagamento. Em **A prazo**, o cliente é obrigatório (se for um nome novo, ele é cadastrado automaticamente).
+5. Confira o **Total da venda** e toque em **Salvar venda**.
+6. Só aparece a mensagem verde **"✓ Venda … salva com sucesso"** quando o banco confirmar. Se aparecer um aviso vermelho (ex.: sem internet), **o formulário continua preenchido** — é só tentar de novo. O sistema não duplica a venda se você tocar em salvar duas vezes.
+
+**Excluir algo lançado errado**
+- Toque em **Excluir venda** (ou **Excluir pagamento** dentro do cliente) e confirme. O registro vai para a **Lixeira**, sai dos totais e pode ser restaurado quando quiser.
+
+**Receber de um cliente**
+- Aba **A receber** → toque no cliente → digite o valor → escolha a forma → **Registrar pagamento**. Ou use **Quitar tudo** para pagar o saldo inteiro.
+
+**Planilha do mês**
+- Aba **Mês** → escolha o mês → **Baixar planilha do mês**. O arquivo `.csv` abre direto no Excel, já com colunas separadas e valores com vírgula.
+
+---
+
+## Segurança dos dados
+
+- Só usuários logados conseguem ler ou gravar (RLS ativado no Supabase).
+- O banco **não permite apagar** vendas, itens, pagamentos nem clientes — "excluir" só marca o registro com a data em `excluido_em`.
+- Todas as tabelas guardam a data e hora de criação (`created_at`).
+- Para ter uma cópia extra, baixe a planilha de cada mês e guarde no seu computador ou no Google Drive.
+
+## Problemas comuns
+
+| Problema | Solução |
+|---|---|
+| Aparece "Configuração pendente" | O arquivo `.env` não existe ou está com nome errado (não pode ser `.env.txt`). Depois de corrigir, pare (Ctrl+C) e rode `npm run dev` de novo. Na Vercel, confira as variáveis e faça Redeploy. |
+| "E-mail ou senha incorretos" | Confira o usuário em Authentication → Users e se ele está confirmado. |
+| Erro dizendo que uma tabela ou função não existe | O `supabase.sql` não foi rodado inteiro. Rode de novo (Passo 2). |
+| `npm` não é reconhecido | Instale o Node.js e feche/abra o terminal. |
+
+## Estrutura do projeto (para quem for mexer no código)
+
+```
+supabase.sql               → criação do banco (tabelas, views, função, segurança)
+src/App.jsx                → login e abas
+src/pages/Vendas.jsx       → registrar venda + vendas do dia
+src/pages/Mes.jsx          → fechamento do mês + planilha CSV
+src/pages/Receber.jsx      → contas a receber
+src/pages/ClienteDetalhe.jsx → saldo, histórico e pagamentos de um cliente
+src/pages/Lixeira.jsx      → restaurar vendas e pagamentos excluídos
+src/utils.js               → formatação de R$, datas e números
+```

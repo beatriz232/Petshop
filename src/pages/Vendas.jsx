@@ -1,0 +1,359 @@
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '../supabase'
+import {
+  FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
+  lerNumero, arred, mensagemErro, novoId,
+} from '../utils'
+
+const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
+const numParaCampo = (n) => String(n).replace('.', ',')
+
+export default function Vendas() {
+  // ---- cadastros auxiliares ----
+  const [produtos, setProdutos] = useState([])
+  const [clientes, setClientes] = useState([])
+
+  // ---- formulário ----
+  const [idVenda, setIdVenda] = useState(novoId())
+  const [itens, setItens] = useState([itemVazio()])
+  const [forma, setForma] = useState('Dinheiro')
+  const [clienteNome, setClienteNome] = useState('')
+  const [dataVenda, setDataVenda] = useState(hoje())
+  const [erro, setErro] = useState('')
+  const [sucesso, setSucesso] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
+  // ---- vendas do dia ----
+  const [dia, setDia] = useState(hoje())
+  const [vendas, setVendas] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erroLista, setErroLista] = useState('')
+
+  async function carregarCadastros() {
+    const [p, c] = await Promise.all([
+      supabase.from('produtos_usados').select('produto, ultimo_preco, ultima_unidade').order('produto'),
+      supabase.from('clientes').select('id, nome, telefone').order('nome'),
+    ])
+    if (!p.error) setProdutos(p.data)
+    if (!c.error) setClientes(c.data)
+  }
+
+  async function carregarVendas(d = dia) {
+    setCarregando(true)
+    setErroLista('')
+    const { data, error } = await supabase
+      .from('vendas')
+      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(id, produto, quantidade, unidade, preco_unitario, subtotal, created_at)')
+      .eq('data', d)
+      .is('excluido_em', null)
+      .order('created_at', { ascending: false })
+    setCarregando(false)
+    if (error) return setErroLista(mensagemErro(error))
+    data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
+    setVendas(data)
+  }
+
+  useEffect(() => { carregarCadastros() }, [])
+  useEffect(() => { carregarVendas(dia) }, [dia])
+
+  const mapaProdutos = useMemo(() => {
+    const m = new Map()
+    produtos.forEach((p) => m.set(p.produto.trim().toLowerCase(), p))
+    return m
+  }, [produtos])
+
+  const mapaClientes = useMemo(() => {
+    const m = new Map()
+    clientes.forEach((c) => { if (!m.has(c.nome.trim().toLowerCase())) m.set(c.nome.trim().toLowerCase(), c) })
+    return m
+  }, [clientes])
+
+  function alterarItem(i, campo, valor) {
+    setSucesso('')
+    setItens((lista) => {
+      const nova = [...lista]
+      const item = { ...nova[i], [campo]: valor }
+      if (campo === 'produto') {
+        const p = mapaProdutos.get(valor.trim().toLowerCase())
+        if (p) {
+          item.preco = numParaCampo(p.ultimo_preco)
+          item.unidade = p.ultima_unidade
+        }
+      }
+      nova[i] = item
+      return nova
+    })
+  }
+
+  const subtotalDe = (it) => {
+    const q = lerNumero(it.quantidade)
+    const p = lerNumero(it.preco)
+    return isFinite(q) && isFinite(p) ? arred(q * p) : 0
+  }
+  const totalForm = arred(itens.reduce((s, it) => s + subtotalDe(it), 0))
+
+  async function salvar(e) {
+    e.preventDefault()
+    if (salvando) return
+    setErro('')
+    setSucesso('')
+
+    const preenchidos = itens.filter((it) => it.produto.trim() || it.preco.trim())
+    if (preenchidos.length === 0) return setErro('Adicione pelo menos um item.')
+
+    const payload = []
+    for (const [n, it] of preenchidos.entries()) {
+      const q = lerNumero(it.quantidade)
+      const p = lerNumero(it.preco)
+      const rotulo = `Item ${n + 1}`
+      if (!it.produto.trim()) return setErro(`${rotulo}: digite o nome do produto.`)
+      if (!isFinite(q) || q <= 0) return setErro(`${rotulo}: quantidade inválida.`)
+      if (it.unidade === 'un' && !Number.isInteger(q))
+        return setErro(`${rotulo}: em "un" a quantidade deve ser um número inteiro. Para fração use "kg".`)
+      if (!isFinite(p) || p < 0) return setErro(`${rotulo}: preço inválido.`)
+      // usa a grafia já usada antes, para não criar "ração" e "Ração"
+      const existente = mapaProdutos.get(it.produto.trim().toLowerCase())
+      payload.push({
+        produto: existente ? existente.produto : it.produto.trim(),
+        quantidade: it.unidade === 'kg' ? Math.round(q * 1000) / 1000 : q,
+        unidade: it.unidade,
+        preco: arred(p),
+      })
+    }
+
+    const nome = clienteNome.trim()
+    if (forma === 'A prazo' && !nome) return setErro('Venda "A prazo": informe o cliente.')
+    if (!dataVenda) return setErro('Informe a data da venda.')
+    const cliente = nome ? mapaClientes.get(nome.toLowerCase()) : null
+
+    setSalvando(true)
+    const { error } = await supabase.rpc('registrar_venda', {
+      p_id: idVenda,
+      p_data: dataVenda,
+      p_forma: forma,
+      p_cliente_id: cliente?.id ?? null,
+      p_cliente_nome: cliente ? null : nome || null,
+      p_itens: payload,
+    })
+    setSalvando(false)
+
+    if (error) {
+      // NÃO limpa o formulário: o dono pode tentar de novo
+      return setErro(mensagemErro(error))
+    }
+
+    setSucesso(
+      `✓ Venda de ${brl(totalForm)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
+      (nome && !cliente ? ' Cliente novo cadastrado.' : '')
+    )
+    setIdVenda(novoId())
+    setItens([itemVazio()])
+    setClienteNome('')
+    setForma('Dinheiro')
+    carregarCadastros()
+    if (dataVenda === dia) carregarVendas(dia)
+    else setDia(dataVenda)
+  }
+
+  async function excluir(v) {
+    const resumo = v.itens_venda.map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join('\n')
+    if (!confirm(`Mover para a Lixeira a venda de ${brl(v.total)}?\n\n${resumo}\n\nVocê pode restaurá-la depois na aba Lixeira.`)) return
+    const { error } = await supabase.from('vendas').update({ excluido_em: new Date().toISOString() }).eq('id', v.id)
+    if (error) return alert(mensagemErro(error))
+    carregarVendas(dia)
+  }
+
+  const totalDia = arred(vendas.reduce((s, v) => s + Number(v.total), 0))
+  const porForma = FORMAS.map((f) => {
+    const doTipo = vendas.filter((v) => v.forma_pagamento === f)
+    return { forma: f, qtd: doTipo.length, total: arred(doTipo.reduce((s, v) => s + Number(v.total), 0)) }
+  })
+  const clienteNovo = clienteNome.trim() && !mapaClientes.get(clienteNome.trim().toLowerCase())
+
+  return (
+    <div className="grade-vendas">
+      {/* ================= REGISTRAR VENDA ================= */}
+      <section className="cartao">
+        <h2>Registrar venda</h2>
+        <form onSubmit={salvar} noValidate>
+          <datalist id="lista-produtos">
+            {produtos.map((p) => <option key={p.produto} value={p.produto} />)}
+          </datalist>
+          <datalist id="lista-clientes">
+            {clientes.map((c) => <option key={c.id} value={c.nome}>{c.telefone || ''}</option>)}
+          </datalist>
+
+          <div className="itens">
+            {itens.map((it, i) => (
+              <div className="item" key={it.chave}>
+                <div className="item-topo">
+                  <span className="item-num">Item {i + 1}</span>
+                  {itens.length > 1 && (
+                    <button
+                      type="button"
+                      className="remover"
+                      onClick={() => setItens(itens.filter((_, j) => j !== i))}
+                    >
+                      ✕ Remover
+                    </button>
+                  )}
+                </div>
+                <input
+                  className="campo-produto"
+                  list="lista-produtos"
+                  placeholder="Nome do produto"
+                  autoComplete="off"
+                  value={it.produto}
+                  onChange={(e) => alterarItem(i, 'produto', e.target.value)}
+                />
+                <div className="item-linha">
+                  <label>
+                    Quantidade
+                    <input
+                      inputMode="decimal"
+                      value={it.quantidade}
+                      onChange={(e) => alterarItem(i, 'quantidade', e.target.value)}
+                      placeholder={it.unidade === 'kg' ? '0,500' : '1'}
+                    />
+                  </label>
+                  <div className="unidade">
+                    {['un', 'kg'].map((u) => (
+                      <button
+                        type="button"
+                        key={u}
+                        className={it.unidade === u ? 'sel' : ''}
+                        onClick={() => alterarItem(i, 'unidade', u)}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    {it.unidade === 'kg' ? 'Preço por kg' : 'Preço unit.'}
+                    <input
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={it.preco}
+                      onChange={(e) => alterarItem(i, 'preco', e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="item-subtotal">Subtotal: <strong>{brl(subtotalDe(it))}</strong></div>
+              </div>
+            ))}
+          </div>
+
+          <button type="button" className="secundario largo" onClick={() => setItens([...itens, itemVazio()])}>
+            + Adicionar item
+          </button>
+
+          <label>Forma de pagamento</label>
+          <div className="opcoes-forma">
+            {FORMAS.map((f) => (
+              <button
+                type="button"
+                key={f}
+                className={forma === f ? 'sel' : ''}
+                onClick={() => setForma(f)}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <label>
+            Cliente {forma === 'A prazo' ? <b className="obrigatorio">(obrigatório)</b> : <span className="sub">(opcional)</span>}
+            <input
+              list="lista-clientes"
+              placeholder="Nome do cliente"
+              autoComplete="off"
+              value={clienteNome}
+              onChange={(e) => setClienteNome(e.target.value)}
+            />
+          </label>
+          {clienteNovo && <p className="dica">Cliente novo — será cadastrado automaticamente ao salvar.</p>}
+
+          <label>
+            Data da venda
+            <input type="date" value={dataVenda} onChange={(e) => setDataVenda(e.target.value)} />
+          </label>
+
+          <div className="total-form">
+            <span>Total da venda</span>
+            <strong>{brl(totalForm)}</strong>
+          </div>
+
+          {erro && <p className="erro" role="alert">{erro}</p>}
+          {sucesso && <p className="sucesso" role="status">{sucesso}</p>}
+
+          <button className="primario largo grande" disabled={salvando}>
+            {salvando ? 'Salvando…' : 'Salvar venda'}
+          </button>
+        </form>
+      </section>
+
+      {/* ================= VENDAS DO DIA ================= */}
+      <section>
+        <div className="cartao">
+          <div className="navegar-dia">
+            <button onClick={() => setDia(somarDias(dia, -1))} aria-label="Dia anterior">◀</button>
+            <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
+            <button onClick={() => setDia(somarDias(dia, 1))} aria-label="Próximo dia">▶</button>
+          </div>
+          <p className="sub centralizado">
+            {nomeDiaSemana(dia)}, {fmtData(dia)}
+            {dia !== hoje() && <> · <button className="link" onClick={() => setDia(hoje())}>voltar para hoje</button></>}
+          </p>
+
+          <div className="destaque">
+            <span>Total do dia</span>
+            <strong>{brl(totalDia)}</strong>
+            <small>{vendas.length} venda{vendas.length === 1 ? '' : 's'}</small>
+          </div>
+
+          <div className="formas">
+            {porForma.map((f) => (
+              <div key={f.forma} className="forma">
+                <span>{f.forma}</span>
+                <strong>{brl(f.total)}</strong>
+                <small>{f.qtd} venda{f.qtd === 1 ? '' : 's'}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="cartao">
+          <h3>Vendas de {fmtData(dia)}</h3>
+          {erroLista && <p className="erro">{erroLista} <button className="link" onClick={() => carregarVendas(dia)}>Tentar de novo</button></p>}
+          {carregando ? (
+            <p className="sub">Carregando…</p>
+          ) : vendas.length === 0 ? (
+            <p className="sub">Nenhuma venda neste dia.</p>
+          ) : (
+            <ul className="lista-vendas">
+              {vendas.map((v) => (
+                <li key={v.id}>
+                  <div className="venda-topo">
+                    <span className="hora">{fmtHora(v.created_at)}</span>
+                    <span className={`etiqueta ${v.forma_pagamento === 'A prazo' ? 'prazo' : ''}`}>{v.forma_pagamento}</span>
+                    <strong className="valor">{brl(v.total)}</strong>
+                  </div>
+                  {v.clientes?.nome && <div className="cliente">👤 {v.clientes.nome}</div>}
+                  <ul className="itens-venda">
+                    {v.itens_venda.map((i) => (
+                      <li key={i.id}>
+                        <span>{fmtQtd(i.quantidade, i.unidade)} {i.produto} <small>× {brl(i.preco_unitario)}</small></span>
+                        <span>{brl(i.subtotal)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button className="link perigo" onClick={() => excluir(v)}>Excluir venda</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
