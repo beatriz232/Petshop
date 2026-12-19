@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { PORTES, novoId } from '../utils'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
+import { aoClicarFora } from '../janela'
 
 // Cadastro/edição de animal de um cliente, exibido em um modal.
 export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
@@ -12,6 +13,11 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const idRef = useRef(animal?.id || novoId()) // id gerado aqui: repetir não duplica
+
+  // algo foi digitado / alterado?
+  const sujo =
+    nome !== (animal?.nome || '') || porte !== (animal?.porte || '') ||
+    raca !== (animal?.raca || '') || observacoes !== (animal?.observacoes || '')
 
   // "Tentar de novo" (rodapé) grava o formulário como está agora
   const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
@@ -52,7 +58,7 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
   }
 
   return (
-    <div className="modal-fundo" onClick={onCancelar}>
+    <div className="modal-fundo" onClick={aoClicarFora(sujo, onCancelar)}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()} noValidate>
         <fieldset className="campos" disabled={salvando}>
         <h3>{animal?.id ? 'Editar animal' : 'Novo animal'}</h3>

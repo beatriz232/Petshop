@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { FORMAS, brl, hoje, fmtData } from '../utils'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { estornarPagamento } from '../banhotosa'
+import { aoClicarFora } from '../janela'
 
 // Registrar (ou desfazer) o pagamento de um atendimento de banho e tosa.
 export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancelar }) {
@@ -11,6 +12,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const nomeAnimal = a.animais?.nome || 'animal'
+  const sujo = forma !== (a.forma_pagamento || '') || data !== (a.data_pagamento || hoje())
 
   // "Tentar de novo" (rodapé) usa a forma e a data escolhidas agora
   const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
@@ -54,7 +56,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   }
 
   return (
-    <div className="modal-fundo" onClick={onCancelar}>
+    <div className="modal-fundo" onClick={aoClicarFora(sujo, onCancelar)}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()} noValidate>
         <fieldset className="campos" disabled={salvando}>
         <h3>Pagamento — Banho e tosa - {nomeAnimal}</h3>

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { novoId } from '../utils'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
+import { aoClicarFora } from '../janela'
 
 // Formulário de cadastro/edição de cliente, exibido em um modal.
 export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
@@ -13,6 +14,12 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const idRef = useRef(cliente?.id || novoId()) // id gerado aqui: repetir não duplica
+
+  // algo foi digitado / alterado?
+  const sujo =
+    nome !== (cliente?.nome || '') || telefone !== (cliente?.telefone || '') ||
+    endereco !== (cliente?.endereco || '') || bairro !== (cliente?.bairro || '') ||
+    referencia !== (cliente?.ponto_referencia || '')
 
   // "Tentar de novo" (rodapé) grava o formulário como está agora
   const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
@@ -53,7 +60,7 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   }
 
   return (
-    <div className="modal-fundo" onClick={onCancelar}>
+    <div className="modal-fundo" onClick={aoClicarFora(sujo, onCancelar)}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()}>
         <fieldset className="campos" disabled={salvando}>
         <h3>{cliente?.id ? 'Editar cliente' : 'Novo cliente'}</h3>
