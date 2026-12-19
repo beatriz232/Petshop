@@ -10,6 +10,7 @@ import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { textoServicos } from '../banhotosa'
 import { entregaDe } from '../entregas'
+import { useSeguirHoje } from '../hoje'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [cliente, setCliente] = useState(null)
@@ -31,6 +32,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
   const [salvando, setSalvando] = useState(false)
+  useSeguirHoje(setDataPag) // a data do pagamento acompanha a virada do dia
 
   async function carregar() {
     setCarregando(true)
@@ -111,6 +113,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         setSucesso(`✓ Pagamento de ${brl(linha.valor)} registrado.`)
         setIdPag(novoId())
         setValor('')
+        setDataPag(hoje())
         carregar()
       },
     })

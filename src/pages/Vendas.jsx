@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
-  lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, agora,
+  lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, horaAgora,
 } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
@@ -10,6 +10,7 @@ import { useAtualizacao } from '../realtime'
 import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
 import { avisarPlanilhaBaixada } from '../avisos'
 import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
+import { useSeguirHoje } from '../hoje'
 
 const CHAVE_TAXA = 'petshop-ultima-taxa-entrega'
 const CAMPOS_ENTREGA = ['telefone', 'endereco', 'bairro', 'ponto_referencia']
@@ -52,6 +53,10 @@ export default function Vendas() {
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState('')
 
+  // a data da venda e o dia da lista acompanham a virada do dia
+  const diaDeHoje = useSeguirHoje(setDataVenda)
+  useSeguirHoje(setDia)
+
   async function carregarCadastros() {
     const [p, c] = await Promise.all([
       supabase.from('produtos_usados').select('produto, ultimo_preco, ultima_unidade').order('produto'),
@@ -91,9 +96,9 @@ export default function Vendas() {
   useAtualizacao(['itens_venda', 'clientes'], carregarCadastros)
 
   // a partir das 18h aparece o botão "Baixar resumo de hoje"
-  const [fimDoDia, setFimDoDia] = useState(() => agora().getHours() >= 18)
+  const [fimDoDia, setFimDoDia] = useState(() => horaAgora() >= 18)
   useEffect(() => {
-    const t = setInterval(() => setFimDoDia(agora().getHours() >= 18), 60000)
+    const t = setInterval(() => setFimDoDia(horaAgora() >= 18), 60000)
     return () => clearInterval(t)
   }, [])
   const [baixandoResumo, setBaixandoResumo] = useState(false)
@@ -290,6 +295,7 @@ export default function Vendas() {
         setItens([itemVazio()])
         setClienteNome('')
         setForma('Dinheiro')
+        setDataVenda(hoje()) // a próxima venda volta para hoje
         carregarCadastros()
         setDia(dataVenda)
         carregarVendas(dataVenda, true)
@@ -516,7 +522,7 @@ export default function Vendas() {
           </div>
           <p className="sub centralizado">
             {nomeDiaSemana(dia)}, {fmtData(dia)}
-            {dia !== hoje() && <> · <button className="link" onClick={() => setDia(hoje())}>voltar para hoje</button></>}
+            {dia !== diaDeHoje && <> · <button className="link" onClick={() => setDia(diaDeHoje)}>voltar para hoje</button></>}
           </p>
           {fimDoDia && (
             <p className="centralizado">

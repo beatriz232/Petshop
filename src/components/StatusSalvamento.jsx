@@ -1,6 +1,5 @@
 import { useSalvamento, tentarDeNovo } from '../salvamento'
-
-const hhmm = (d) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+import { fmtHora } from '../utils'
 
 // Indicador real de salvamento (rodapé e topo no celular)
 export default function StatusSalvamento({ className = '' }) {
@@ -24,7 +23,7 @@ export default function StatusSalvamento({ className = '' }) {
     classe = 'offline'
     conteudo = '📡 Sem conexão — suas alterações não foram salvas'
   } else if (ultimoSalvo) {
-    conteudo = `✓ Salvo às ${hhmm(ultimoSalvo)}`
+    conteudo = `✓ Salvo às ${fmtHora(ultimoSalvo)}`
   } else {
     conteudo = '✓ Nenhuma alteração pendente'
   }

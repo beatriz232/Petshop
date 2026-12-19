@@ -203,7 +203,8 @@ src/relatorioExcel.js      → planilha completa (.xlsx)
 src/salvamento.js          → toda gravação no banco passa por aqui (indicador "Salvo", "Tentar de novo")
 src/erros.js               → mensagens de erro e registro dos erros no banco
 src/realtime.js            → atualização automática das telas
-src/utils.js               → dinheiro, datas e formatação
+src/utils.js               → dinheiro (em centavos), datas (fuso de São Paulo) e formatação
+src/hoje.js                → data de hoje que se atualiza sozinha quando o dia vira
 ```
 
 Para conferir o código: `npm run lint` (regras de React) e `npm run build`.

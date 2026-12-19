@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
-import { brl, hoje, fmtData, fmtDataHora, somarDias } from '../utils'
+import { brl, hoje, fmtData, fmtDataHora, somarDias, inicioDoDiaISO } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 
@@ -59,11 +59,6 @@ const OCULTOS = new Set(['id', 'created_at', 'itens'])
 
 const rotulo = (campo) => CAMPOS[campo] || campo.replace(/_id$/, '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
-// Início do dia (fuso do navegador) em ISO, para comparar com created_at
-const inicioDoDia = (iso) => {
-  const [a, m, d] = iso.split('-').map(Number)
-  return new Date(a, m - 1, d).toISOString()
-}
 
 export default function Historico() {
   const [visao, setVisao] = useState('alteracoes')
@@ -95,8 +90,8 @@ export default function Historico() {
     const meu = ++pedido.current
     if (!silencioso) setCarregando(true)
     setErro('')
-    const inicio = inicioDoDia(de)
-    const fim = inicioDoDia(somarDias(ate, 1))
+    const inicio = inicioDoDiaISO(de) // dias de São Paulo
+    const fim = inicioDoDiaISO(somarDias(ate, 1))
     try {
       let novas
       if (visao === 'alteracoes') {

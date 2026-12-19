@@ -1,12 +1,11 @@
 import { supabase } from './supabase'
-import { agora, limitesMes } from './utils'
+import { hoje, limitesMes } from './utils'
 import { falha } from './erros'
 
 // Qual mês o lembrete deve cobrar hoje (ou null):
 // último dia do mês → mês atual; dias 1 a 5 → mês anterior.
 export function mesDoLembrete() {
-  const a = agora()
-  const dia = `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, '0')}-${String(a.getDate()).padStart(2, '0')}`
+  const dia = hoje() // fuso de São Paulo
   const mes = dia.slice(0, 7)
   const d = Number(dia.slice(8, 10))
   if (dia === limitesMes(mes).fim) return mes

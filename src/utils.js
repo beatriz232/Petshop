@@ -7,22 +7,53 @@ export const brl = (v) => moeda.format(Number(v) || 0)
 
 const pad = (n) => String(n).padStart(2, '0')
 
-// Data de hoje no fuso do navegador, no formato AAAA-MM-DD
-export function hoje() {
-  const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// ---------------------------------------------------------------------------
+// DATAS: sempre no fuso de São Paulo, qualquer que seja o fuso do aparelho.
+// ---------------------------------------------------------------------------
+export const FUSO = 'America/Sao_Paulo'
+
+const partesFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: FUSO, hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+})
+
+// Data/hora (Date) -> { ano, mes, dia, hora, minuto } no horário de São Paulo
+export function partesSP(d) {
+  const p = Object.fromEntries(partesFmt.formatToParts(d).map((x) => [x.type, x.value]))
+  return { ano: +p.year, mes: +p.month, dia: +p.day, hora: +p.hour, minuto: +p.minute }
+}
+
+// Date -> AAAA-MM-DD no dia de São Paulo
+export function diaSP(d) {
+  const p = partesSP(d)
+  return `${p.ano}-${pad(p.mes)}-${pad(p.dia)}`
 }
 
 // Data/hora atual. SÓ no ambiente de testes (npm run dev) dá para simular
-// outra com ?simular=2027-01-03T18:30 no endereço — para testar os lembretes.
-// No site publicado isso não existe.
+// outra com ?simular=2027-01-03T18:30 no endereço (horário de São Paulo) —
+// para testar os lembretes e a virada do dia. No site publicado isso não existe.
 export function agora() {
   if (import.meta.env.DEV) {
     const s = new URLSearchParams(location.search).get('simular')
-    const d = s ? new Date(s) : null
+    const d = s ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}-03:00`) : null
     if (d && !isNaN(d)) return d
   }
   return new Date()
+}
+
+// Data de hoje em São Paulo, no formato AAAA-MM-DD
+export function hoje() {
+  return diaSP(agora())
+}
+
+// Hora atual (0 a 23) em São Paulo
+export const horaAgora = () => partesSP(agora()).hora
+
+// Instante (ISO) em que começa o dia AAAA-MM-DD em São Paulo — para filtrar created_at
+export function inicioDoDiaISO(dia) {
+  const [a, m, d] = dia.split('-').map(Number)
+  const deslocamento = partesSP(new Date(Date.UTC(a, m - 1, d, 12))).hora - 12 // ex.: -3
+  return new Date(Date.UTC(a, m - 1, d, -deslocamento)).toISOString()
 }
 
 export function mesAtual() {
@@ -121,13 +152,14 @@ export function fmtQtd(qtd, unidade) {
   return `${txt} ${unidade || 'un'}`
 }
 
+// Hora (HH:MM) de um instante, no horário de São Paulo
 export function fmtHora(ts) {
-  return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO })
 }
 
+// DD/MM/AAAA HH:MM no horário de São Paulo
 export function fmtDataHora(ts) {
-  const d = new Date(ts)
-  return `${d.toLocaleDateString('pt-BR')} ${fmtHora(ts)}`
+  return `${fmtData(diaSP(new Date(ts)))} ${fmtHora(ts)}`
 }
 
 export function novoId() {

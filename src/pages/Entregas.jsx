@@ -5,6 +5,7 @@ import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { linkWhatsApp } from '../banhotosa'
+import { useHoje } from '../hoje'
 import {
   STATUS_ENTREGA, enderecoCompleto, linkMapa, mensagemSaiu, trocoDe, classeStatusEntrega,
   textoParaEntregador, copiarTexto,
@@ -32,7 +33,8 @@ export default function Entregas() {
   const [copiado, setCopiado] = useState(null)
   const pedido = useRef(0)
 
-  const diaFiltro = filtro === 'hoje' ? hoje() : dia
+  const diaDeHoje = useHoje() // acompanha a virada do dia
+  const diaFiltro = filtro === 'hoje' ? diaDeHoje : dia
 
   async function carregar(silencioso = false) {
     const meu = ++pedido.current

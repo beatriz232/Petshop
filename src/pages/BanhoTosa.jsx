@@ -10,6 +10,7 @@ import {
 import AgendamentoForm from '../components/AgendamentoForm'
 import PagamentoAgendamento from '../components/PagamentoAgendamento'
 import PrecosBanhoTosa from '../components/PrecosBanhoTosa'
+import { useSeguirHoje } from '../hoje'
 
 const CAMPOS = `id, data, horario, cliente_id, animal_id, servicos, servico_outro, valor, busca_entrega, taxa_busca,
   total, observacoes, status, forma_pagamento, data_pagamento, created_at,
@@ -34,6 +35,7 @@ export default function BanhoTosa() {
   const [editando, setEditando] = useState(null) // null | {} (novo) | agendamento
   const [pagando, setPagando] = useState(null)
   const [mudando, setMudando] = useState(null) // id do agendamento com status sendo salvo
+  const diaDeHoje = useSeguirHoje(setDia) // a agenda acompanha a virada do dia
 
   const semanaIni = inicioSemana(dia)
   const pedido = useRef(0)
@@ -112,7 +114,7 @@ export default function BanhoTosa() {
     return (
       <AgendamentoForm
         agendamento={editando.id ? editando : null}
-        dataInicial={visao === 'dia' ? dia : hoje()}
+        dataInicial={visao === 'dia' ? dia : diaDeHoje}
         onCancelar={() => setEditando(null)}
         onSalvo={(salvo) => {
           setEditando(null)
@@ -220,7 +222,7 @@ export default function BanhoTosa() {
           </div>
           <p className="sub centralizado">
             {nomeDiaSemana(dia)}, {fmtData(dia)}
-            {dia !== hoje() && <> · <button className="link" onClick={() => setDia(hoje())}>voltar para hoje</button></>}
+            {dia !== diaDeHoje && <> · <button className="link" onClick={() => setDia(diaDeHoje)}>voltar para hoje</button></>}
           </p>
           <p className="centralizado">
             <b>{ativos.length}</b> atendimento{ativos.length === 1 ? '' : 's'} · Total {brl(totalLista)}
@@ -249,7 +251,7 @@ export default function BanhoTosa() {
         Array.from({ length: 7 }, (_, i) => somarDias(semanaIni, i)).map((d) => {
           const doDia = lista.filter((a) => a.data === d)
           return (
-            <div className={`cartao dia-semana ${d === hoje() ? 'hoje' : ''}`} key={d}>
+            <div className={`cartao dia-semana ${d === diaDeHoje ? 'hoje' : ''}`} key={d}>
               <button className="dia-semana-topo" onClick={() => { setDia(d); setVisao('dia') }}>
                 <span><b>{nomeDiaSemana(d)}</b>, {fmtData(d)}</span>
                 <span className="sub">{doDia.filter((a) => a.status !== 'Cancelado').length} · ver dia ›</span>
