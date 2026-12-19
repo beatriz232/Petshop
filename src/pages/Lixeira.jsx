@@ -3,11 +3,13 @@ import { supabase, buscarTudo } from '../supabase'
 import { brl, fmtData, fmtDataHora, fmtQtd } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
+import { fmtHorario, textoServicos } from '../banhotosa'
 
 export default function Lixeira() {
   const [vendas, setVendas] = useState([])
   const [pagamentos, setPagamentos] = useState([])
   const [animais, setAnimais] = useState([])
+  const [agendamentos, setAgendamentos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -15,7 +17,7 @@ export default function Lixeira() {
     if (!silencioso) setCarregando(true)
     setErro('')
     try {
-      const [v, p, a] = await Promise.all([
+      const [v, p, a, ag] = await Promise.all([
         buscarTudo(() =>
           supabase
             .from('vendas')
@@ -37,10 +39,18 @@ export default function Lixeira() {
             .not('excluido_em', 'is', null)
             .order('excluido_em', { ascending: false }).order('id')
         ),
+        buscarTudo(() =>
+          supabase
+            .from('agendamentos')
+            .select('id, data, horario, servicos, servico_outro, total, status, excluido_em, clientes(nome), animais(nome)')
+            .not('excluido_em', 'is', null)
+            .order('excluido_em', { ascending: false }).order('id')
+        ),
       ])
       setVendas(v)
       setPagamentos(p)
       setAnimais(a)
+      setAgendamentos(ag)
     } catch (e) {
       setErro(falha(e, { tela: 'Lixeira', acao: 'carregar lixeira', tipo: 'carregar' }))
     }
@@ -48,7 +58,7 @@ export default function Lixeira() {
   }
 
   useEffect(() => { carregar() }, [])
-  useAtualizacao(['vendas', 'pagamentos', 'animais', 'clientes'], () => carregar(true))
+  useAtualizacao(['vendas', 'pagamentos', 'animais', 'clientes', 'agendamentos'], () => carregar(true))
 
   async function restaurar(tabela, id, descricao) {
     if (!confirm(`Restaurar ${descricao}?`)) return
@@ -62,7 +72,7 @@ export default function Lixeira() {
       <div className="cartao">
         <h2>Lixeira</h2>
         <p className="sub">
-          Vendas, pagamentos e animais excluídos ficam guardados aqui e não entram nos totais.
+          Vendas, pagamentos, animais e agendamentos excluídos ficam guardados aqui e não entram nos totais.
           Nada é apagado de verdade — você pode restaurar a qualquer momento.
         </p>
       </div>
@@ -117,6 +127,30 @@ export default function Lixeira() {
                     <div className="hist-rodape">
                       <small className="sub">Excluído em {fmtDataHora(p.excluido_em)}</small>
                       <button className="secundario" onClick={() => restaurar('pagamentos', p.id, `o pagamento de ${brl(p.valor)} de ${p.clientes?.nome}`)}>
+                        ↺ Restaurar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="cartao">
+            <h3>Agendamentos de banho e tosa excluídos ({agendamentos.length})</h3>
+            {agendamentos.length === 0 ? (
+              <p className="sub">Nenhum agendamento na lixeira.</p>
+            ) : (
+              <ul className="historico">
+                {agendamentos.map((ag) => (
+                  <li key={ag.id}>
+                    <div className="hist-topo">
+                      <span>{fmtData(ag.data)} {fmtHorario(ag.horario)} · 🐶 {ag.animais?.nome} · {ag.clientes?.nome} · {textoServicos(ag)} · {ag.status}</span>
+                      <strong>{brl(ag.total)}</strong>
+                    </div>
+                    <div className="hist-rodape">
+                      <small className="sub">Excluído em {fmtDataHora(ag.excluido_em)}</small>
+                      <button className="secundario" onClick={() => restaurar('agendamentos', ag.id, `o agendamento do ${ag.animais?.nome} de ${fmtData(ag.data)}`)}>
                         ↺ Restaurar
                       </button>
                     </div>

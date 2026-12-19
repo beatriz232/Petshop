@@ -9,7 +9,8 @@ const TABELAS = {
   pagamentos: 'Pagamento',
   clientes: 'Cliente',
   animais: 'Animal',
-  agendamentos: 'Agendamento',
+  agendamentos: 'Banho e tosa',
+  precos_banho_tosa: 'Preço de banho e tosa',
   entregas: 'Entrega',
 }
 
@@ -36,6 +37,15 @@ const CAMPOS = {
   raca: 'Raça',
   observacoes: 'Observações',
   excluido_em: 'Excluído em',
+  animal_id: 'Animal',
+  horario: 'Horário',
+  servicos: 'Serviços',
+  servico_outro: 'Outro serviço',
+  busca_entrega: 'Busca e entrega',
+  taxa_busca: 'Taxa de busca e entrega',
+  status: 'Status',
+  data_pagamento: 'Data do pagamento',
+  chave: 'Preço de',
 }
 
 const OCULTOS = new Set(['id', 'created_at', 'itens'])
@@ -59,11 +69,15 @@ export default function Historico() {
   const [erro, setErro] = useState('')
 
   const nomesClientes = useMemo(() => new Map(clientes.map((c) => [c.id, c.nome])), [clientes])
+  const [nomesAnimais, setNomesAnimais] = useState(new Map())
 
   useEffect(() => {
     buscarTudo(() => supabase.from('clientes').select('id, nome, telefone').order('nome').order('id'))
       .then(setClientes)
       .catch((e) => falha(e, { tela: 'Histórico', acao: 'carregar clientes', tipo: 'carregar' }))
+    buscarTudo(() => supabase.from('animais').select('id, nome').order('id'))
+      .then((l) => setNomesAnimais(new Map(l.map((a) => [a.id, a.nome]))))
+      .catch((e) => falha(e, { tela: 'Histórico', acao: 'carregar animais', tipo: 'carregar' }))
   }, [])
 
   const pedido = useRef(0)
@@ -113,6 +127,9 @@ export default function Historico() {
   function valor(campo, v) {
     if (v === null || v === undefined || v === '') return '—'
     if (campo === 'cliente_id') return nomesClientes.get(v) || '(cliente não encontrado)'
+    if (campo === 'animal_id') return nomesAnimais.get(v) || '(animal não encontrado)'
+    if (campo === 'chave') return v === 'taxa_busca' ? 'Taxa de busca e entrega' : v.replace('|', ' — ')
+    if (campo === 'horario') return String(v).slice(0, 5)
     if (typeof v === 'boolean') return v ? 'Sim' : 'Não'
     if (/^(total|valor|preco|subtotal|taxa|troco)/.test(campo) && isFinite(Number(v))) return brl(v)
     if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtData(v)

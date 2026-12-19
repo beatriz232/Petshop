@@ -30,7 +30,7 @@ export default function Receber() {
   }
 
   useEffect(() => { carregar() }, [])
-  useAtualizacao(['clientes', 'vendas', 'pagamentos'], () => carregar(true))
+  useAtualizacao(['clientes', 'vendas', 'pagamentos', 'agendamentos'], () => carregar(true))
 
   const devendo = clientes.filter((c) => Number(c.saldo) > 0.004)
   const totalReceber = arred(devendo.reduce((s, c) => s + Number(c.saldo), 0))

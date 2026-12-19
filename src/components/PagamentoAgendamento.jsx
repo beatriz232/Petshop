@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { supabase } from '../supabase'
+import { FORMAS, brl, hoje, fmtData } from '../utils'
+import { falha } from '../erros'
+
+// Registrar (ou desfazer) o pagamento de um atendimento de banho e tosa.
+export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancelar }) {
+  const [forma, setForma] = useState(a.forma_pagamento || '')
+  const [data, setData] = useState(a.data_pagamento || hoje())
+  const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const nomeAnimal = a.animais?.nome || 'animal'
+
+  async function gravar(dados, acao) {
+    setSalvando(true)
+    setErro('')
+    const { error } = await supabase.from('agendamentos').update(dados).eq('id', a.id)
+    setSalvando(false)
+    if (error) return setErro(falha(error, { tela: 'Banho e Tosa', acao }))
+    onSalvo()
+  }
+
+  function salvar(e) {
+    e.preventDefault()
+    if (!forma) return setErro('Escolha a forma de pagamento.')
+    if (!data) return setErro('Informe a data.')
+    gravar({ forma_pagamento: forma, data_pagamento: data }, 'registrar pagamento do banho e tosa')
+  }
+
+  function desfazer() {
+    if (!confirm(`Desfazer o pagamento (${a.forma_pagamento}) de ${brl(a.total)} do ${nomeAnimal}?` +
+      (a.forma_pagamento === 'A prazo' ? '\n\nO valor sai das Contas a receber do cliente.' : ''))) return
+    gravar({ forma_pagamento: null, data_pagamento: null }, 'desfazer pagamento do banho e tosa')
+  }
+
+  return (
+    <div className="modal-fundo" onClick={onCancelar}>
+      <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()} noValidate>
+        <h3>Pagamento — Banho e tosa - {nomeAnimal}</h3>
+        <div className="total-form">
+          <span>Total</span>
+          <strong>{brl(a.total)}</strong>
+        </div>
+        {a.forma_pagamento && (
+          <p className="sucesso">Já registrado: {a.forma_pagamento} em {fmtData(a.data_pagamento)}.</p>
+        )}
+        <label>Forma de pagamento</label>
+        <div className="opcoes-forma">
+          {FORMAS.map((f) => (
+            <button type="button" key={f} className={forma === f ? 'sel' : ''} onClick={() => setForma(f)}>{f}</button>
+          ))}
+        </div>
+        {forma === 'A prazo' && (
+          <p className="dica">Vai para as Contas a receber de <b>{a.clientes?.nome}</b>, como "Banho e tosa - {nomeAnimal}".</p>
+        )}
+        <label>
+          Data
+          <input type="date" value={data} onChange={(e) => setData(e.target.value)} />
+        </label>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <div className="acoes">
+          <button type="button" onClick={onCancelar}>Cancelar</button>
+          <button className="primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Confirmar pagamento'}</button>
+        </div>
+        {a.forma_pagamento && (
+          <p className="centralizado">
+            <button type="button" className="link perigo" onClick={desfazer} disabled={salvando}>Desfazer pagamento</button>
+          </p>
+        )}
+      </form>
+    </div>
+  )
+}

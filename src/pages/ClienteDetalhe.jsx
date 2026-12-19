@@ -7,6 +7,7 @@ import {
 } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
+import { textoServicos } from '../banhotosa'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [cliente, setCliente] = useState(null)
@@ -17,6 +18,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [editando, setEditando] = useState(false)
   const [dados, setDados] = useState(null) // telefone e endereço (tabela clientes)
   const [animais, setAnimais] = useState([])
+  const [atendimentos, setAtendimentos] = useState([]) // banho e tosa com pagamento registrado
   const [animalAberto, setAnimalAberto] = useState(null) // {} = novo, objeto = editar
 
   // formulário de pagamento
@@ -31,7 +33,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   async function carregar() {
     setCarregando(true)
     setErroCarga('')
-    const [c, d, a, v, p] = await Promise.all([
+    const [c, d, a, v, p, ag] = await Promise.all([
       supabase.from('saldo_clientes').select('*').eq('id', clienteId).single(),
       supabase.from('clientes').select('*').eq('id', clienteId).single(),
       supabase
@@ -50,20 +52,28 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         .select('id, data, valor, forma_pagamento, created_at')
         .eq('cliente_id', clienteId)
         .is('excluido_em', null),
+      supabase
+        .from('agendamentos')
+        .select('id, data, data_pagamento, forma_pagamento, total, servicos, servico_outro, status, created_at, animais(nome)')
+        .eq('cliente_id', clienteId)
+        .not('forma_pagamento', 'is', null)
+        .neq('status', 'Cancelado')
+        .is('excluido_em', null),
     ])
     setCarregando(false)
-    const falhou = c.error || d.error || a.error || v.error || p.error
+    const falhou = c.error || d.error || a.error || v.error || p.error || ag.error
     if (falhou) return setErroCarga(falha(falhou, { tela: 'Cliente', acao: 'carregar cliente', tipo: 'carregar' }))
     setCliente(c.data)
     setDados(d.data)
     setAnimais(a.data)
+    setAtendimentos(ag.data)
     setVendas(v.data)
     setPagamentos(p.data)
   }
 
   useEffect(() => { carregar() }, [clienteId])
   // só recarrega os dados da tela; o formulário de pagamento continua como está
-  useAtualizacao(['clientes', 'animais', 'vendas', 'itens_venda', 'pagamentos'], carregar)
+  useAtualizacao(['clientes', 'animais', 'vendas', 'itens_venda', 'pagamentos', 'agendamentos'], carregar)
 
   const saldo = arred(cliente?.saldo)
   const ordenar = (a, b) => b.data.localeCompare(a.data) || b.created_at.localeCompare(a.created_at)
@@ -71,6 +81,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
 
   const historico = [
     ...vendas.map((v) => ({ tipo: 'compra', ...v })),
+    ...atendimentos.map((t) => ({ tipo: 'banho', ...t, data: t.data_pagamento, data_atendimento: t.data })),
     ...pagamentos.map((p) => ({ tipo: 'pagamento', ...p })),
   ].sort(ordenar)
 
@@ -241,6 +252,14 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                           .map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join(' · ')}
                       </small>
                     </li>
+                  ) : h.tipo === 'banho' ? (
+                    <li key={'b' + h.id} className="compra">
+                      <div className="hist-topo">
+                        <span>{fmtData(h.data)} · Banho e tosa - {h.animais?.nome} <span className={`etiqueta ${h.forma_pagamento === 'A prazo' ? 'prazo' : ''}`}>{h.forma_pagamento}</span></span>
+                        <strong>{brl(h.total)}</strong>
+                      </div>
+                      <small className="sub">{textoServicos(h)} · atendimento de {fmtData(h.data_atendimento)}</small>
+                    </li>
                   ) : (
                     <li key={'p' + h.id} className="pagamento">
                       <div className="hist-topo">
@@ -253,7 +272,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                 )}
               </ul>
             )}
-            <p className="sub dica">Só as compras "A prazo" entram no saldo devedor.</p>
+            <p className="sub dica">Só as compras e os banhos e tosas "A prazo" entram no saldo devedor.</p>
           </div>
         </>
       )}
