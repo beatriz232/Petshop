@@ -46,6 +46,13 @@ const CAMPOS = {
   status: 'Status',
   data_pagamento: 'Data do pagamento',
   chave: 'Preço de',
+  venda_id: 'Venda',
+  taxa: 'Taxa de entrega',
+  horario_desejado: 'Horário desejado',
+  troco_para: 'Troco para',
+  saiu_em: 'Saiu para entrega às',
+  entregue_em: 'Entregue às',
+  cancelada_em: 'Cancelada às',
 }
 
 const OCULTOS = new Set(['id', 'created_at', 'itens'])
@@ -127,6 +134,7 @@ export default function Historico() {
   function valor(campo, v) {
     if (v === null || v === undefined || v === '') return '—'
     if (campo === 'cliente_id') return nomesClientes.get(v) || '(cliente não encontrado)'
+    if (campo === 'venda_id') return `nº ${String(v).slice(0, 8)}`
     if (campo === 'animal_id') return nomesAnimais.get(v) || '(animal não encontrado)'
     if (campo === 'chave') return v === 'taxa_busca' ? 'Taxa de busca e entrega' : v.replace('|', ' — ')
     if (campo === 'horario') return String(v).slice(0, 5)

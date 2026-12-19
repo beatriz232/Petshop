@@ -34,7 +34,7 @@ export default function Mes({ mesInicial }) {
         buscarTudo(() =>
           supabase
             .from('vendas')
-            .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at)')
+            .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa)')
             .gte('data', inicio).lte('data', fim)
             .is('excluido_em', null)
             .order('data').order('created_at').order('id')
@@ -60,7 +60,7 @@ export default function Mes({ mesInicial }) {
   }
 
   useEffect(() => { carregar() }, [mes])
-  useAtualizacao(['vendas', 'itens_venda', 'pagamentos', 'clientes'], () => carregar(true))
+  useAtualizacao(['vendas', 'itens_venda', 'pagamentos', 'clientes', 'entregas'], () => carregar(true))
 
   const r = useMemo(() => {
     const { dias } = limitesMes(mes)

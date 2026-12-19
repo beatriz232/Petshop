@@ -8,6 +8,7 @@ import {
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { textoServicos } from '../banhotosa'
+import { entregaDe } from '../entregas'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [cliente, setCliente] = useState(null)
@@ -44,7 +45,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         .order('nome'),
       supabase
         .from('vendas')
-        .select('id, data, forma_pagamento, total, created_at, itens_venda(id, produto, quantidade, unidade, subtotal, created_at)')
+        .select('id, data, forma_pagamento, total, created_at, itens_venda(id, produto, quantidade, unidade, subtotal, created_at), entregas(taxa)')
         .eq('cliente_id', clienteId)
         .is('excluido_em', null),
       supabase
@@ -250,6 +251,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                         {[...h.itens_venda]
                           .sort((a, b) => a.created_at.localeCompare(b.created_at))
                           .map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join(' · ')}
+                        {entregaDe(h) && ` · 🚚 entrega${Number(entregaDe(h).taxa) > 0 ? ` ${brl(entregaDe(h).taxa)}` : ''}`}
                       </small>
                     </li>
                   ) : h.tipo === 'banho' ? (

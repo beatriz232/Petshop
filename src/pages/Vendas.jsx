@@ -7,6 +7,14 @@ import {
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { linhasVendas, linhasTotais, baixarCSV } from '../planilha'
+import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
+
+const CHAVE_TAXA = 'petshop-ultima-taxa-entrega'
+const CAMPOS_ENTREGA = ['telefone', 'endereco', 'bairro', 'ponto_referencia']
+const entregaVazia = () => ({
+  telefone: '', endereco: '', bairro: '', ponto_referencia: '',
+  taxa: '', horario_desejado: '', observacoes: '', troco_para: '',
+})
 
 const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
 const numParaCampo = (n) => String(n).replace('.', ',')
@@ -22,6 +30,9 @@ export default function Vendas() {
   const [forma, setForma] = useState('Dinheiro')
   const [clienteNome, setClienteNome] = useState('')
   const [dataVenda, setDataVenda] = useState(hoje())
+  const [comEntrega, setComEntrega] = useState(false)
+  const [ent, setEnt] = useState(entregaVazia())
+  const [atualizarCadastro, setAtualizarCadastro] = useState(true)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -35,7 +46,7 @@ export default function Vendas() {
   async function carregarCadastros() {
     const [p, c] = await Promise.all([
       supabase.from('produtos_usados').select('produto, ultimo_preco, ultima_unidade').order('produto'),
-      supabase.from('clientes').select('id, nome, telefone').order('nome'),
+      supabase.from('clientes').select('id, nome, telefone, endereco, bairro, ponto_referencia').order('nome'),
     ])
     if (!p.error) setProdutos(p.data)
     else falha(p.error, { tela: 'Vendas', acao: 'carregar produtos', tipo: 'carregar' })
@@ -52,7 +63,7 @@ export default function Vendas() {
     setErroLista('')
     const { data, error } = await supabase
       .from('vendas')
-      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(id, produto, quantidade, unidade, preco_unitario, subtotal, created_at)')
+      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(id, produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa, status, troco_para)')
       .eq('data', d)
       .is('excluido_em', null)
       .order('created_at', { ascending: false })
@@ -67,7 +78,7 @@ export default function Vendas() {
   useEffect(() => { carregarVendas(dia) }, [dia])
 
   // atualização automática (outro aparelho registrou/excluiu algo)
-  useAtualizacao(['vendas', 'itens_venda', 'clientes'], () => carregarVendas(dia, true))
+  useAtualizacao(['vendas', 'itens_venda', 'clientes', 'entregas'], () => carregarVendas(dia, true))
   useAtualizacao(['itens_venda', 'clientes'], carregarCadastros)
 
   // a partir das 18h aparece o botão "Baixar resumo de hoje"
@@ -83,7 +94,7 @@ export default function Vendas() {
     setBaixandoResumo(true)
     const { data, error } = await supabase
       .from('vendas')
-      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at)')
+      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa)')
       .eq('data', d)
       .is('excluido_em', null)
       .order('created_at')
@@ -127,7 +138,38 @@ export default function Vendas() {
     const p = lerNumero(it.preco)
     return isFinite(q) && isFinite(p) ? arred(q * p) : 0
   }
-  const totalForm = arred(itens.reduce((s, it) => s + subtotalDe(it), 0))
+  const totalItens = arred(itens.reduce((s, it) => s + subtotalDe(it), 0))
+  const taxaNum = comEntrega && ent.taxa.trim() ? lerNumero(ent.taxa) : 0
+  const totalForm = arred(totalItens + (isFinite(taxaNum) ? taxaNum : 0))
+  const trocoNum = comEntrega && forma === 'Dinheiro' && ent.troco_para.trim() ? lerNumero(ent.troco_para) : null
+
+  // ---- entrega: preenche com os dados do cadastro do cliente ----
+  const clienteSel = mapaClientes.get(clienteNome.trim().toLowerCase()) || null
+  const ultimoClienteRef = useRef(null)
+  useEffect(() => {
+    if (!comEntrega) return
+    const id = clienteSel?.id || null
+    if (id === ultimoClienteRef.current) return
+    if (clienteSel) {
+      setEnt((e) => ({ ...e, ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, clienteSel[k] || ''])) }))
+    } else if (ultimoClienteRef.current) {
+      // trocou de um cliente cadastrado para um nome novo: limpa
+      setEnt((e) => ({ ...e, ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, ''])) }))
+    }
+    ultimoClienteRef.current = id
+  }, [comEntrega, clienteSel?.id])
+
+  function ligarEntrega(ligar) {
+    setComEntrega(ligar)
+    setSucesso('')
+    if (ligar) {
+      ultimoClienteRef.current = null
+      setAtualizarCadastro(true)
+      setEnt((e) => ({ ...e, taxa: e.taxa || localStorage.getItem(CHAVE_TAXA) || '' }))
+    }
+  }
+  const alterarEnt = (campo, valor) => setEnt((e) => ({ ...e, [campo]: valor }))
+  const difereDoCadastro = !clienteSel || CAMPOS_ENTREGA.some((k) => ent[k].trim() !== (clienteSel[k] || '').trim())
 
   async function salvar(e) {
     e.preventDefault()
@@ -163,15 +205,39 @@ export default function Vendas() {
     if (!dataVenda) return setErro('Informe a data da venda.')
     const cliente = nome ? mapaClientes.get(nome.toLowerCase()) : null
 
-    setSalvando(true)
-    const { error } = await supabase.rpc('registrar_venda', {
+    if (comEntrega) {
+      if (!nome) return setErro('Entrega: informe o cliente.')
+      if (!ent.endereco.trim()) return setErro('Entrega: informe o endereço.')
+      if (!isFinite(taxaNum) || taxaNum < 0) return setErro('Entrega: taxa inválida (deixe em branco se não cobrar).')
+      if (trocoNum !== null) {
+        if (!isFinite(trocoNum) || trocoNum <= 0) return setErro('Troco: valor inválido.')
+        if (trocoNum < totalForm) return setErro(`Troco: o valor (${brl(trocoNum)}) é menor que o total (${brl(totalForm)}).`)
+      }
+    }
+
+    const base = {
       p_id: idVenda,
       p_data: dataVenda,
       p_forma: forma,
       p_cliente_id: cliente?.id ?? null,
       p_cliente_nome: cliente ? null : nome || null,
       p_itens: payload,
-    })
+    }
+    setSalvando(true)
+    const { error } = comEntrega
+      ? await supabase.rpc('registrar_venda_com_entrega', {
+          ...base,
+          p_entrega: {
+            ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, ent[k].trim()])),
+            taxa: arred(taxaNum),
+            horario_desejado: ent.horario_desejado.trim(),
+            observacoes: ent.observacoes.trim(),
+            troco_para: trocoNum !== null ? arred(trocoNum) : null,
+            // cliente novo: sempre grava o endereço no cadastro
+            atualizar_cadastro: !cliente || (difereDoCadastro && atualizarCadastro),
+          },
+        })
+      : await supabase.rpc('registrar_venda', base)
     setSalvando(false)
 
     if (error) {
@@ -181,8 +247,12 @@ export default function Vendas() {
 
     setSucesso(
       `✓ Venda de ${brl(totalForm)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
-      (nome && !cliente ? ' Cliente novo cadastrado.' : '')
+      (nome && !cliente ? ' Cliente novo cadastrado.' : '') +
+      (comEntrega ? ' 🚚 Entrega criada (veja na aba Entregas).' : '')
     )
+    if (comEntrega && ent.taxa.trim()) localStorage.setItem(CHAVE_TAXA, ent.taxa.trim())
+    setComEntrega(false)
+    setEnt(entregaVazia())
     setIdVenda(novoId())
     setItens([itemVazio()])
     setClienteNome('')
@@ -194,7 +264,8 @@ export default function Vendas() {
 
   async function excluir(v) {
     const resumo = v.itens_venda.map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join('\n')
-    if (!confirm(`Mover para a Lixeira a venda de ${brl(v.total)}?\n\n${resumo}\n\nVocê pode restaurá-la depois na aba Lixeira.`)) return
+    const comEnt = entregaDe(v) ? '\n\nA entrega desta venda também sai da lista de Entregas.' : ''
+    if (!confirm(`Mover para a Lixeira a venda de ${brl(v.total)}?\n\n${resumo}${comEnt}\n\nVocê pode restaurá-la depois na aba Lixeira.`)) return
     const { error } = await supabase.from('vendas').update({ excluido_em: new Date().toISOString() }).eq('id', v.id)
     if (error) return alert(falha(error, { tela: 'Vendas', acao: 'excluir venda' }))
     carregarVendas(dia)
@@ -299,7 +370,7 @@ export default function Vendas() {
           </div>
 
           <label>
-            Cliente {forma === 'A prazo' ? <b className="obrigatorio">(obrigatório)</b> : <span className="sub">(opcional)</span>}
+            Cliente {forma === 'A prazo' || comEntrega ? <b className="obrigatorio">(obrigatório)</b> : <span className="sub">(opcional)</span>}
             <input
               list="lista-clientes"
               placeholder="Nome do cliente"
@@ -310,13 +381,75 @@ export default function Vendas() {
           </label>
           {clienteNovo && <p className="dica">Cliente novo — será cadastrado automaticamente ao salvar.</p>}
 
+          {/* ---------- entrega ---------- */}
+          <label className="checagem grande-check">
+            <input type="checkbox" checked={comEntrega} onChange={(e) => ligarEntrega(e.target.checked)} />
+            🚚 Entrega
+          </label>
+          {comEntrega && (
+            <div className="caixa-busca">
+              {!clienteNome.trim() && <p className="dica">Informe o cliente acima: os dados de entrega vêm do cadastro dele.</p>}
+              <label>
+                Telefone
+                <input inputMode="tel" value={ent.telefone} onChange={(e) => alterarEnt('telefone', e.target.value)} placeholder="(00) 00000-0000" />
+              </label>
+              <label>
+                Endereço <b className="obrigatorio">(obrigatório)</b>
+                <input value={ent.endereco} onChange={(e) => alterarEnt('endereco', e.target.value)} placeholder="Rua, número, complemento" />
+              </label>
+              <div className="grade-filtros">
+                <label>
+                  Bairro
+                  <input value={ent.bairro} onChange={(e) => alterarEnt('bairro', e.target.value)} />
+                </label>
+                <label>
+                  Ponto de referência
+                  <input value={ent.ponto_referencia} onChange={(e) => alterarEnt('ponto_referencia', e.target.value)} />
+                </label>
+              </div>
+              {clienteSel && difereDoCadastro && (
+                <label className="checagem">
+                  <input type="checkbox" checked={atualizarCadastro} onChange={(e) => setAtualizarCadastro(e.target.checked)} />
+                  Atualizar estes dados no cadastro do cliente
+                </label>
+              )}
+              {clienteNovo && <p className="sub">Os dados acima serão salvos no cadastro do cliente novo.</p>}
+              <div className="grade-filtros">
+                <label>
+                  Taxa de entrega
+                  <input inputMode="decimal" placeholder="0,00" value={ent.taxa} onChange={(e) => alterarEnt('taxa', e.target.value)} />
+                </label>
+                <label>
+                  Horário desejado <span className="sub">(opcional)</span>
+                  <input value={ent.horario_desejado} onChange={(e) => alterarEnt('horario_desejado', e.target.value)} placeholder="Ex.: 14h, à tarde" />
+                </label>
+              </div>
+              {forma === 'Dinheiro' && (
+                <label>
+                  Troco para quanto? <span className="sub">(opcional)</span>
+                  <input inputMode="decimal" placeholder="Ex.: 100,00" value={ent.troco_para} onChange={(e) => alterarEnt('troco_para', e.target.value)} />
+                  {trocoNum !== null && isFinite(trocoNum) && trocoNum >= totalForm && (
+                    <small className="sub">Levar {brl(trocoNum - totalForm)} de troco.</small>
+                  )}
+                </label>
+              )}
+              <label>
+                Observações da entrega <span className="sub">(opcional)</span>
+                <textarea rows={2} value={ent.observacoes} onChange={(e) => alterarEnt('observacoes', e.target.value)} placeholder="Ex.: interfone quebrado, ligar ao chegar" />
+              </label>
+            </div>
+          )}
+
           <label>
             Data da venda
             <input type="date" value={dataVenda} onChange={(e) => setDataVenda(e.target.value)} />
           </label>
 
           <div className="total-form">
-            <span>Total da venda</span>
+            <span>
+              Total da venda
+              {comEntrega && taxaNum > 0 && <small className="sub bloco">itens {brl(totalItens)} + entrega {brl(taxaNum)}</small>}
+            </span>
             <strong>{brl(totalForm)}</strong>
           </div>
 
@@ -383,6 +516,13 @@ export default function Vendas() {
                     <strong className="valor">{brl(v.total)}</strong>
                   </div>
                   {v.clientes?.nome && <div className="cliente">👤 {v.clientes.nome}</div>}
+                  {entregaDe(v) && (
+                    <div className="cliente">
+                      🚚 Entrega{Number(entregaDe(v).taxa) > 0 && <> · taxa {brl(entregaDe(v).taxa)}</>}
+                      {trocoDe(entregaDe(v), v.total) !== null && <> · troco p/ {brl(entregaDe(v).troco_para)}</>}
+                      {' '}<span className={`etiqueta ${classeStatusEntrega(entregaDe(v).status)}`}>{entregaDe(v).status}</span>
+                    </div>
+                  )}
                   <ul className="itens-venda">
                     {v.itens_venda.map((i) => (
                       <li key={i.id}>

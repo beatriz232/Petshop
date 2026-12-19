@@ -349,3 +349,12 @@ a.botao.desativado { background: #e5e7eb; color: #9aa3ad; pointer-events: none; 
 .grade-portes label { margin-top: 6px; }
 @media (min-width: 700px) { .grade-portes { grid-template-columns: repeat(4, 1fr); } }
 .barra-salvar { position: sticky; bottom: 8px; box-shadow: 0 -2px 10px rgba(16, 24, 40, .12); }
+
+/* ---------- entregas ---------- */
+.bloco { display: block; font-size: .85rem; font-weight: 400; }
+label > small { display: block; margin-top: 4px; font-weight: 400; }
+.troco { margin-top: 6px; background: var(--sucesso-claro); color: var(--sucesso); padding: 6px 10px; border-radius: 8px; }
+.linha-tempo { display: flex; flex-wrap: wrap; gap: 4px; color: var(--suave); font-size: .85rem; margin-top: 6px; }
+a.botao.mapa { background: #2563eb; color: #fff; }
+.resumo-entregas { margin-top: 12px; }
+@media (min-width: 700px) { .resumo-entregas { grid-template-columns: repeat(4, 1fr); } }

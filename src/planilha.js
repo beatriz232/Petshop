@@ -1,4 +1,5 @@
 import { FORMAS, fmtData, fmtHora, arred } from './utils'
+import { entregaDe } from './entregas'
 
 const num = (n, casas = 2) =>
   Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas === 3 ? 0 : 2, maximumFractionDigits: casas, useGrouping: false })
@@ -13,19 +14,26 @@ export function linhasVendas(vendas) {
   const linhas = [
     ['Data', 'Hora', 'Produto', 'Quantidade', 'Unidade', 'Preço unitário', 'Subtotal', 'Forma de pagamento', 'Cliente'],
   ]
-  vendas.forEach((v) => v.itens_venda.forEach((i) => {
-    linhas.push([
-      fmtData(v.data),
-      fmtHora(v.created_at),
-      i.produto,
-      num(i.quantidade, 3),
-      i.unidade,
-      num(i.preco_unitario),
-      num(i.subtotal),
-      v.forma_pagamento,
-      v.clientes?.nome || '',
-    ])
-  }))
+  vendas.forEach((v) => {
+    v.itens_venda.forEach((i) => {
+      linhas.push([
+        fmtData(v.data),
+        fmtHora(v.created_at),
+        i.produto,
+        num(i.quantidade, 3),
+        i.unidade,
+        num(i.preco_unitario),
+        num(i.subtotal),
+        v.forma_pagamento,
+        v.clientes?.nome || '',
+      ])
+    })
+    // taxa de entrega numa linha própria (assim a soma bate com o total)
+    const taxa = Number(entregaDe(v)?.taxa) || 0
+    if (taxa > 0) {
+      linhas.push([fmtData(v.data), fmtHora(v.created_at), 'Taxa de entrega', '1', 'un', num(taxa), num(taxa), v.forma_pagamento, v.clientes?.nome || ''])
+    }
+  })
   return linhas
 }
 

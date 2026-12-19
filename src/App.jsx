@@ -3,6 +3,7 @@ import { supabase, configurado } from './supabase'
 import Login from './pages/Login'
 import Vendas from './pages/Vendas'
 import BanhoTosa from './pages/BanhoTosa'
+import Entregas from './pages/Entregas'
 import Mes from './pages/Mes'
 import Receber from './pages/Receber'
 import Lixeira from './pages/Lixeira'
@@ -14,6 +15,7 @@ import { mesDoLembrete, nomeDoMes, jaBaixou, marcarRelatorioBaixado } from './le
 const ABAS = [
   { id: 'vendas', nome: 'Vendas' },
   { id: 'banho', nome: 'Banho e Tosa' },
+  { id: 'entregas', nome: 'Entregas' },
   { id: 'mes', nome: 'Mês' },
   { id: 'receber', nome: 'A receber' },
   { id: 'lixeira', nome: 'Lixeira' },
@@ -95,6 +97,7 @@ export default function App() {
       <main className="conteudo">
         {aba === 'vendas' && <Vendas />}
         {aba === 'banho' && <BanhoTosa />}
+        {aba === 'entregas' && <Entregas />}
         {aba === 'mes' && <Mes key={mesAberto || 'atual'} mesInicial={mesAberto} />}
         {aba === 'receber' && <Receber />}
         {aba === 'lixeira' && <Lixeira />}

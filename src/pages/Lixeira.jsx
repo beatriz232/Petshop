@@ -4,6 +4,7 @@ import { brl, fmtData, fmtDataHora, fmtQtd } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { fmtHorario, textoServicos } from '../banhotosa'
+import { entregaDe } from '../entregas'
 
 export default function Lixeira() {
   const [vendas, setVendas] = useState([])
@@ -21,7 +22,7 @@ export default function Lixeira() {
         buscarTudo(() =>
           supabase
             .from('vendas')
-            .select('id, data, forma_pagamento, total, excluido_em, clientes(nome), itens_venda(id, produto, quantidade, unidade)')
+            .select('id, data, forma_pagamento, total, excluido_em, clientes(nome), itens_venda(id, produto, quantidade, unidade), entregas(id)')
             .not('excluido_em', 'is', null)
             .order('excluido_em', { ascending: false }).order('id')
         ),
@@ -58,7 +59,7 @@ export default function Lixeira() {
   }
 
   useEffect(() => { carregar() }, [])
-  useAtualizacao(['vendas', 'pagamentos', 'animais', 'clientes', 'agendamentos'], () => carregar(true))
+  useAtualizacao(['vendas', 'pagamentos', 'animais', 'clientes', 'agendamentos', 'entregas'], () => carregar(true))
 
   async function restaurar(tabela, id, descricao) {
     if (!confirm(`Restaurar ${descricao}?`)) return
@@ -93,6 +94,7 @@ export default function Lixeira() {
                     <div className="hist-topo">
                       <span>
                         Venda de {fmtData(v.data)} · {v.forma_pagamento}
+                        {entregaDe(v) && ' · 🚚 com entrega'}
                         {v.clientes?.nome ? ` · ${v.clientes.nome}` : ''}
                       </span>
                       <strong>{brl(v.total)}</strong>
