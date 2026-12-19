@@ -32,11 +32,11 @@ export default function Avisos() {
               <h3>Como abrir no Google Planilhas</h3>
               <button className="aviso-fechar" aria-label="Fechar" onClick={() => setComoAbrir(false)}>×</button>
             </div>
-            <p><b>📱 No celular:</b> toque no arquivo baixado (na notificação ou em "Downloads") e escolha <b>Planilhas</b>.</p>
+            <p><b>📱 No celular:</b> toque no arquivo baixado (na notificação ou em &quot;Downloads&quot;) e escolha <b>Planilhas</b>.</p>
             <p><b>💻 No computador:</b></p>
             <ol>
               <li>Abra o <a href="https://docs.google.com/spreadsheets/" target="_blank" rel="noreferrer">Google Planilhas</a>.</li>
-              <li>Clique no ícone de pasta 📁 <i>("Abrir seletor de arquivos")</i>.</li>
+              <li>Clique no ícone de pasta 📁 <i>(&quot;Abrir seletor de arquivos&quot;)</i>.</li>
               <li>Vá em <b>Fazer upload</b> → <b>Procurar</b> e escolha o arquivo na pasta <b>Downloads</b>.</li>
             </ol>
           </div>

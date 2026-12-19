@@ -120,7 +120,7 @@ export default function Relatorios({ mesInicial }) {
             🖨️ Baixar PDF
           </button>
         </div>
-        <p className="sub dica-valor centralizado">No PDF, escolha "Salvar como PDF" como impressora.</p>
+        <p className="sub dica-valor centralizado">No PDF, escolha &quot;Salvar como PDF&quot; como impressora.</p>
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}

@@ -52,7 +52,7 @@ export default function EscolherCliente({ clientes, cliente, onEscolher, onCadas
       {busca.trim() && (
         <ul className="lista-clientes resultados">
           {encontrados.length === 0 ? (
-            <li className="sub nenhum">Nenhum cliente encontrado. Use "+ Novo cliente" para cadastrar.</li>
+            <li className="sub nenhum">Nenhum cliente encontrado. Use &quot;+ Novo cliente&quot; para cadastrar.</li>
           ) : encontrados.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => { setBusca(''); onEscolher(c) }}>

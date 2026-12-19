@@ -315,7 +315,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                 )}
               </ul>
             )}
-            <p className="sub dica">Só as compras e os banhos e tosas "A prazo" entram no saldo devedor.</p>
+            <p className="sub dica">Só as compras e os banhos e tosas &quot;A prazo&quot; entram no saldo devedor.</p>
           </div>
         </>
       )}

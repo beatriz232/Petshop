@@ -68,7 +68,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
           ))}
         </div>
         {forma === 'A prazo' && (
-          <p className="dica">Vai para as Contas a receber de <b>{a.clientes?.nome}</b>, como "Banho e tosa - {nomeAnimal}".</p>
+          <p className="dica">Vai para as Contas a receber de <b>{a.clientes?.nome}</b>, como &quot;Banho e tosa - {nomeAnimal}&quot;.</p>
         )}
         <label>
           Data

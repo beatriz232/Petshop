@@ -24,7 +24,6 @@ export default [
       // o projeto não usa PropTypes
       'react/prop-types': 'off',
       // aspas " dentro do texto das telas aparecem normalmente; a regra é só de estilo
-      'react/no-unescaped-entities': 'off',
     },
   },
   {

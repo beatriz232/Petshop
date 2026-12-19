@@ -182,7 +182,7 @@ export default function Entregas() {
         <p className="centralizado">
           {filtro === 'pendentes' ? 'Pendentes e em rota' : `Entregas de ${fmtData(diaFiltro)}`}: <b>{ativas.length}</b> · {brl(totalAtivas)}
         </p>
-        <p className="sub centralizado">Para criar uma entrega, marque "🚚 Entrega" ao registrar a venda.</p>
+        <p className="sub centralizado">Para criar uma entrega, marque &quot;🚚 Entrega&quot; ao registrar a venda.</p>
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}

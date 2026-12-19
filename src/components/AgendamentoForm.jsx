@@ -262,7 +262,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
           </p>
         )}
         {animal && sugerido === 0 && servicos.length > 0 && !valorManual && (
-          <p className="sub dica-valor">Sem preço padrão cadastrado para isso — digite o valor (ou configure em "Preços").</p>
+          <p className="sub dica-valor">Sem preço padrão cadastrado para isso — digite o valor (ou configure em &quot;Preços&quot;).</p>
         )}
 
         {/* ---------- busca e entrega ---------- */}
