@@ -55,8 +55,9 @@ export async function registrarErro(tela, acao, erro) {
         acao: acao || null,
         mensagem: String(e.message || e).slice(0, 4000),
         detalhes: {
+          // e.details não é gravado: o banco costuma repetir nele os valores
+          // da linha (ex.: nome do cliente).
           codigo: e.code ?? null,
-          detalhe: e.details ?? null,
           dica: e.hint ?? null,
           pilha: e.stack ? String(e.stack).slice(0, 2000) : null,
           online: typeof navigator !== 'undefined' ? navigator.onLine : null,
