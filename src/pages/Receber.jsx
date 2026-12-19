@@ -4,6 +4,7 @@ import ClienteForm from '../components/ClienteForm'
 import ClienteDetalhe from './ClienteDetalhe'
 import { brl, fmtData, arred } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
 
 export default function Receber() {
   const [clientes, setClientes] = useState([])
@@ -14,8 +15,8 @@ export default function Receber() {
   const [aberto, setAberto] = useState(null)
   const [novo, setNovo] = useState(false)
 
-  async function carregar() {
-    setCarregando(true)
+  async function carregar(silencioso = false) {
+    if (!silencioso) setCarregando(true)
     setErro('')
     try {
       const linhas = await buscarTudo(() =>
@@ -29,6 +30,7 @@ export default function Receber() {
   }
 
   useEffect(() => { carregar() }, [])
+  useAtualizacao(['clientes', 'vendas', 'pagamentos'], () => carregar(true))
 
   const devendo = clientes.filter((c) => Number(c.saldo) > 0.004)
   const totalReceber = arred(devendo.reduce((s, c) => s + Number(c.saldo), 0))
@@ -83,7 +85,7 @@ export default function Receber() {
           Mostrar também clientes sem dívida
         </label>
 
-        {erro && <p className="erro">{erro} <button className="link" onClick={carregar}>Tentar de novo</button></p>}
+        {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}
         {carregando ? (
           <p className="sub">Carregando…</p>
         ) : lista.length === 0 ? (

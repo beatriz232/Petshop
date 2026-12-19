@@ -270,3 +270,23 @@ button.link.perigo, .perigo { color: var(--perigo); }
 .tecnico { margin-top: 6px; }
 .tecnico summary { cursor: pointer; color: var(--primaria); font-size: .9rem; padding: 6px 0; }
 .tecnico pre { font-size: .75rem; background: #f4f6f8; padding: 10px; border-radius: 8px; overflow-x: auto; max-height: 320px; }
+
+/* ---------- avisos do topo e rodapé ---------- */
+.faixa-conexao {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40;
+  background: #fff4e0; color: var(--alerta); white-space: nowrap;
+  font-size: .9rem; font-weight: 600; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid #f3dcb0; box-shadow: 0 2px 8px rgba(16, 24, 40, .15);
+}
+.faixa-lembrete {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  max-width: 1200px; margin: 12px auto 0; padding: 12px 16px;
+  background: var(--alerta-claro); color: var(--texto); border: 1px solid #f3dcb0; border-radius: var(--raio);
+}
+.faixa-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.faixa-botoes button { flex: 1 1 140px; }
+@media (max-width: 600px) {
+  .faixa-lembrete { margin: 10px 10px 0; }
+  .faixa-botoes { width: 100%; }
+}
+.rodape { text-align: center; color: var(--suave); font-size: .85rem; padding: 8px 16px 24px; }

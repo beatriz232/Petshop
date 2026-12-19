@@ -13,6 +13,18 @@ export function hoje() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+// Data/hora atual. SÓ no ambiente de testes (npm run dev) dá para simular
+// outra com ?simular=2027-01-03T18:30 no endereço — para testar os lembretes.
+// No site publicado isso não existe.
+export function agora() {
+  if (import.meta.env.DEV) {
+    const s = new URLSearchParams(location.search).get('simular')
+    const d = s ? new Date(s) : null
+    if (d && !isNaN(d)) return d
+  }
+  return new Date()
+}
+
 export function mesAtual() {
   return hoje().slice(0, 7)
 }

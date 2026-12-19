@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
-  lerNumero, arred, novoId,
+  lerNumero, arred, novoId, agora,
 } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
+import { linhasVendas, linhasTotais, baixarCSV } from '../planilha'
 
 const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
 const numParaCampo = (n) => String(n).replace('.', ',')
@@ -41,8 +43,12 @@ export default function Vendas() {
     else falha(c.error, { tela: 'Vendas', acao: 'carregar clientes', tipo: 'carregar' })
   }
 
-  async function carregarVendas(d = dia) {
-    setCarregando(true)
+  const pedido = useRef(0)
+
+  // silencioso = atualização automática: não mostra "Carregando…"
+  async function carregarVendas(d = dia, silencioso = false) {
+    const meu = ++pedido.current
+    if (!silencioso) setCarregando(true)
     setErroLista('')
     const { data, error } = await supabase
       .from('vendas')
@@ -50,6 +56,7 @@ export default function Vendas() {
       .eq('data', d)
       .is('excluido_em', null)
       .order('created_at', { ascending: false })
+    if (meu !== pedido.current) return // já pediram outro dia
     setCarregando(false)
     if (error) return setErroLista(falha(error, { tela: 'Vendas', acao: 'carregar vendas do dia', tipo: 'carregar' }))
     data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
@@ -58,6 +65,33 @@ export default function Vendas() {
 
   useEffect(() => { carregarCadastros() }, [])
   useEffect(() => { carregarVendas(dia) }, [dia])
+
+  // atualização automática (outro aparelho registrou/excluiu algo)
+  useAtualizacao(['vendas', 'itens_venda', 'clientes'], () => carregarVendas(dia, true))
+  useAtualizacao(['itens_venda', 'clientes'], carregarCadastros)
+
+  // a partir das 18h aparece o botão "Baixar resumo de hoje"
+  const [fimDoDia, setFimDoDia] = useState(() => agora().getHours() >= 18)
+  useEffect(() => {
+    const t = setInterval(() => setFimDoDia(agora().getHours() >= 18), 60000)
+    return () => clearInterval(t)
+  }, [])
+  const [baixandoResumo, setBaixandoResumo] = useState(false)
+
+  async function baixarResumoHoje() {
+    const d = hoje()
+    setBaixandoResumo(true)
+    const { data, error } = await supabase
+      .from('vendas')
+      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at)')
+      .eq('data', d)
+      .is('excluido_em', null)
+      .order('created_at')
+    setBaixandoResumo(false)
+    if (error) return alert(falha(error, { tela: 'Vendas', acao: 'baixar resumo de hoje', tipo: 'carregar' }))
+    data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
+    baixarCSV(`resumo-${d}.csv`, [...linhasVendas(data), ...linhasTotais(data)])
+  }
 
   const mapaProdutos = useMemo(() => {
     const m = new Map()
@@ -307,6 +341,13 @@ export default function Vendas() {
             {nomeDiaSemana(dia)}, {fmtData(dia)}
             {dia !== hoje() && <> · <button className="link" onClick={() => setDia(hoje())}>voltar para hoje</button></>}
           </p>
+          {fimDoDia && (
+            <p className="centralizado">
+              <button className="link" onClick={baixarResumoHoje} disabled={baixandoResumo}>
+                {baixandoResumo ? 'Preparando…' : '⬇ Baixar resumo de hoje'}
+              </button>
+            </p>
+          )}
 
           <div className="destaque">
             <span>Total do dia</span>

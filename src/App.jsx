@@ -7,6 +7,8 @@ import Receber from './pages/Receber'
 import Lixeira from './pages/Lixeira'
 import Historico from './pages/Historico'
 import { enviarErrosPendentes } from './erros'
+import { iniciarTempoReal, useConexao } from './realtime'
+import { mesDoLembrete, nomeDoMes, jaBaixou, marcarRelatorioBaixado } from './lembrete'
 
 const ABAS = [
   { id: 'vendas', nome: 'Vendas' },
@@ -19,6 +21,9 @@ const ABAS = [
 export default function App() {
   const [sessao, setSessao] = useState(undefined)
   const [aba, setAba] = useState('vendas')
+  const [mesAberto, setMesAberto] = useState(null) // mês pedido pelo lembrete
+  const conectado = useConexao()
+  const lembrete = useLembrete(sessao)
 
   useEffect(() => {
     if (!configurado) return
@@ -29,6 +34,15 @@ export default function App() {
 
   // erros guardados no navegador (ex.: sem internet) vão para o banco ao entrar
   useEffect(() => { if (sessao) enviarErrosPendentes() }, [sessao])
+
+  // atualização automática enquanto estiver logado
+  const logado = Boolean(sessao)
+  useEffect(() => { if (logado) return iniciarTempoReal() }, [logado])
+
+  function irPara(id) {
+    setAba(id)
+    if (id !== 'mes') setMesAberto(null)
+  }
 
   if (!configurado) {
     return (
@@ -56,7 +70,7 @@ export default function App() {
             <button
               key={a.id}
               className={aba === a.id ? 'aba ativa' : 'aba'}
-              onClick={() => setAba(a.id)}
+              onClick={() => irPara(a.id)}
             >
               {a.nome}
             </button>
@@ -66,13 +80,53 @@ export default function App() {
           Sair
         </button>
       </header>
+      {!conectado && <div className="faixa-conexao" role="status">Sem conexão, tentando reconectar…</div>}
+      {lembrete.mes && (
+        <div className="faixa-lembrete" role="status">
+          <span>📋 Já baixou o relatório de <b>{nomeDoMes(lembrete.mes)}</b>? É sua cópia de segurança.</span>
+          <div className="faixa-botoes">
+            <button className="primario" onClick={() => { setMesAberto(lembrete.mes); setAba('mes') }}>Baixar agora</button>
+            <button onClick={() => marcarRelatorioBaixado(lembrete.mes, 'ja_baixei')}>Já baixei</button>
+          </div>
+        </div>
+      )}
       <main className="conteudo">
         {aba === 'vendas' && <Vendas />}
-        {aba === 'mes' && <Mes />}
+        {aba === 'mes' && <Mes key={mesAberto || 'atual'} mesInicial={mesAberto} />}
         {aba === 'receber' && <Receber />}
         {aba === 'lixeira' && <Lixeira />}
         {aba === 'historico' && <Historico />}
       </main>
+      <footer className="rodape">✓ Todos os registros são salvos automaticamente.</footer>
     </div>
   )
+}
+
+// Faixa "Já baixou o relatório?": último dia do mês e 5 primeiros dias do seguinte
+function useLembrete(sessao) {
+  const [mes, setMes] = useState(null)
+  const logado = Boolean(sessao)
+
+  useEffect(() => {
+    if (!logado) return setMes(null)
+    let cancelado = false
+    async function verificar() {
+      const alvo = mesDoLembrete()
+      if (!alvo) return setMes(null)
+      const ok = await jaBaixou(alvo)
+      if (!cancelado) setMes(ok ? null : alvo)
+    }
+    verificar()
+    const someSe = (ev) => setMes((m) => (m === ev.detail ? null : m))
+    const aoVoltar = () => { if (document.visibilityState === 'visible') verificar() }
+    window.addEventListener('relatorio-baixado', someSe)
+    document.addEventListener('visibilitychange', aoVoltar)
+    return () => {
+      cancelado = true
+      window.removeEventListener('relatorio-baixado', someSe)
+      document.removeEventListener('visibilitychange', aoVoltar)
+    }
+  }, [logado])
+
+  return { mes }
 }

@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import {
-  FORMAS, brl, mesAtual, limitesMes, nomeMes, fmtData, fmtHora, fmtQtd, arred,
+  FORMAS, brl, mesAtual, limitesMes, nomeMes, fmtData, fmtQtd, arred,
 } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
+import { linhasVendas, baixarCSV as gerarCSV } from '../planilha'
+import { marcarRelatorioBaixado } from '../lembrete'
 
 function mudarMes(mes, delta) {
   const [a, m] = mes.split('-').map(Number)
@@ -11,15 +14,19 @@ function mudarMes(mes, delta) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-export default function Mes() {
-  const [mes, setMes] = useState(mesAtual())
+export default function Mes({ mesInicial }) {
+  const [mes, setMes] = useState(mesInicial || mesAtual())
   const [vendas, setVendas] = useState([])
   const [pagamentos, setPagamentos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
-  async function carregar() {
-    setCarregando(true)
+  const pedido = useRef(0)
+
+  // silencioso = atualização automática: não mostra "Carregando…"
+  async function carregar(silencioso = false) {
+    const meu = ++pedido.current
+    if (!silencioso) setCarregando(true)
     setErro('')
     const { inicio, fim } = limitesMes(mes)
     try {
@@ -41,16 +48,19 @@ export default function Mes() {
             .order('id')
         ),
       ])
+      if (meu !== pedido.current) return // já pediram outro mês
       v.forEach((x) => x.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
       setVendas(v)
       setPagamentos(p)
     } catch (e) {
+      if (meu !== pedido.current) return
       setErro(falha(e, { tela: 'Mês', acao: 'carregar fechamento do mês', tipo: 'carregar' }))
     }
     setCarregando(false)
   }
 
   useEffect(() => { carregar() }, [mes])
+  useAtualizacao(['vendas', 'itens_venda', 'pagamentos', 'clientes'], () => carregar(true))
 
   const r = useMemo(() => {
     const { dias } = limitesMes(mes)
@@ -93,37 +103,8 @@ export default function Mes() {
   }, [vendas, pagamentos, mes])
 
   function baixarCSV() {
-    const num = (n, casas = 2) =>
-      Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas === 3 ? 0 : 2, maximumFractionDigits: casas, useGrouping: false })
-    const cel = (t) => {
-      const s = String(t ?? '')
-      return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-    }
-    const linhas = [
-      ['Data', 'Hora', 'Produto', 'Quantidade', 'Unidade', 'Preço unitário', 'Subtotal', 'Forma de pagamento', 'Cliente'],
-    ]
-    vendas.forEach((v) => v.itens_venda.forEach((i) => {
-      linhas.push([
-        fmtData(v.data),
-        fmtHora(v.created_at),
-        i.produto,
-        num(i.quantidade, 3),
-        i.unidade,
-        num(i.preco_unitario),
-        num(i.subtotal),
-        v.forma_pagamento,
-        v.clientes?.nome || '',
-      ])
-    }))
-    const csv = '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `vendas-${mes}.csv`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    gerarCSV(`vendas-${mes}.csv`, linhasVendas(vendas))
+    marcarRelatorioBaixado(mes, 'baixou')
   }
 
   const maxDia = Math.max(...r.porDia.map((d) => d.total), 0)
@@ -145,7 +126,7 @@ export default function Mes() {
         </button>
       </div>
 
-      {erro && <p className="erro">{erro} <button className="link" onClick={carregar}>Tentar de novo</button></p>}
+      {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}
       {carregando ? (
         <p className="sub centralizado">Carregando…</p>
       ) : (

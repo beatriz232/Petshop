@@ -6,6 +6,7 @@ import {
   FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, novoId,
 } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [cliente, setCliente] = useState(null)
@@ -61,6 +62,8 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   }
 
   useEffect(() => { carregar() }, [clienteId])
+  // só recarrega os dados da tela; o formulário de pagamento continua como está
+  useAtualizacao(['clientes', 'animais', 'vendas', 'itens_venda', 'pagamentos'], carregar)
 
   const saldo = arred(cliente?.saldo)
   const ordenar = (a, b) => b.data.localeCompare(a.data) || b.created_at.localeCompare(a.created_at)

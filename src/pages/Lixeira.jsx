@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, fmtData, fmtDataHora, fmtQtd } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
 
 export default function Lixeira() {
   const [vendas, setVendas] = useState([])
@@ -10,8 +11,8 @@ export default function Lixeira() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
-  async function carregar() {
-    setCarregando(true)
+  async function carregar(silencioso = false) {
+    if (!silencioso) setCarregando(true)
     setErro('')
     try {
       const [v, p, a] = await Promise.all([
@@ -47,6 +48,7 @@ export default function Lixeira() {
   }
 
   useEffect(() => { carregar() }, [])
+  useAtualizacao(['vendas', 'pagamentos', 'animais', 'clientes'], () => carregar(true))
 
   async function restaurar(tabela, id, descricao) {
     if (!confirm(`Restaurar ${descricao}?`)) return
@@ -65,7 +67,7 @@ export default function Lixeira() {
         </p>
       </div>
 
-      {erro && <p className="erro">{erro} <button className="link" onClick={carregar}>Tentar de novo</button></p>}
+      {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}
       {carregando ? (
         <p className="sub centralizado">Carregando…</p>
       ) : (

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, fmtDataHora, somarDias } from '../utils'
 import { falha } from '../erros'
+import { useAtualizacao } from '../realtime'
 
 const TABELAS = {
   vendas: 'Venda',
@@ -65,33 +66,40 @@ export default function Historico() {
       .catch((e) => falha(e, { tela: 'Histórico', acao: 'carregar clientes', tipo: 'carregar' }))
   }, [])
 
-  async function carregar() {
+  const pedido = useRef(0)
+
+  async function carregar(silencioso = false) {
     if (!de || !ate) return
     if (de > ate) return setErro('A data inicial é depois da data final.')
-    setCarregando(true)
+    const meu = ++pedido.current
+    if (!silencioso) setCarregando(true)
     setErro('')
     const inicio = inicioDoDia(de)
     const fim = inicioDoDia(somarDias(ate, 1))
     try {
+      let novas
       if (visao === 'alteracoes') {
-        setLinhas(await buscarTudo(() => {
+        novas = await buscarTudo(() => {
           let q = supabase
             .from('historico')
             .select('id, created_at, usuario_email, tabela, registro_id, acao, cliente_id, antes, depois')
             .gte('created_at', inicio).lt('created_at', fim)
           if (clienteId) q = q.eq('cliente_id', clienteId)
           return q.order('created_at', { ascending: false }).order('id')
-        }))
+        })
       } else {
-        setLinhas(await buscarTudo(() =>
+        novas = await buscarTudo(() =>
           supabase
             .from('erros')
             .select('*')
             .gte('ocorrido_em', inicio).lt('ocorrido_em', fim)
             .order('ocorrido_em', { ascending: false }).order('id')
-        ))
+        )
       }
+      if (meu !== pedido.current) return
+      setLinhas(novas)
     } catch (e) {
+      if (meu !== pedido.current) return
       setLinhas([])
       setErro(falha(e, { tela: 'Histórico', acao: `carregar ${visao}`, tipo: 'carregar' }))
     }
@@ -99,6 +107,8 @@ export default function Historico() {
   }
 
   useEffect(() => { carregar() }, [visao, de, ate, clienteId])
+  // qualquer mudança gera um registro novo no histórico
+  useAtualizacao(null, () => { if (visao === 'alteracoes') carregar(true) })
 
   function valor(campo, v) {
     if (v === null || v === undefined || v === '') return '—'
@@ -197,7 +207,7 @@ export default function Historico() {
         )}
       </div>
 
-      {erro && <p className="erro">{erro} <button className="link" onClick={carregar}>Tentar de novo</button></p>}
+      {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}
 
       <div className="cartao">
         <h3>
