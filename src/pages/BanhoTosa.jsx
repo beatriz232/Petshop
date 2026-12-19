@@ -162,33 +162,31 @@ export default function BanhoTosa() {
             : <span className="etiqueta perigo-etq">Não pago</span>}
         </div>
 
-        <>
-            <div className="botoes-status">
-              {STATUS.map((s) => (
-                <button
-                  key={s}
-                  className={a.status === s ? `sel st-${classeStatus(s) || 'agendado'}` : ''}
-                  disabled={mudando === a.id}
-                  onClick={() => mudarStatus(a, s)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            <div className="botoes-acao">
-              <a className={`botao wpp ${wppConfirma ? '' : 'desativado'}`} href={wppConfirma || undefined} target="_blank" rel="noreferrer">
-                💬 Confirmar
-              </a>
-              <a className={`botao wpp ${wppPronto ? '' : 'desativado'}`} href={wppPronto || undefined} target="_blank" rel="noreferrer">
-                💬 Está pronto
-              </a>
-              <button className="secundario" onClick={() => setPagando(a)} disabled={a.status === 'Cancelado'}>
-                💰 Pagamento
-              </button>
-              <button className="secundario" onClick={() => setEditando(a)}>✏️ Editar</button>
-            </div>
-            <button className="link perigo" onClick={() => excluir(a)}>Excluir agendamento</button>
-        </>
+        <div className="botoes-status">
+          {STATUS.map((s) => (
+            <button
+              key={s}
+              className={a.status === s ? `sel st-${classeStatus(s) || 'agendado'}` : ''}
+              disabled={mudando === a.id}
+              onClick={() => mudarStatus(a, s)}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="botoes-acao">
+          <a className={`botao wpp ${wppConfirma ? '' : 'desativado'}`} href={wppConfirma || undefined} target="_blank" rel="noreferrer">
+            💬 Confirmar
+          </a>
+          <a className={`botao wpp ${wppPronto ? '' : 'desativado'}`} href={wppPronto || undefined} target="_blank" rel="noreferrer">
+            💬 Está pronto
+          </a>
+          <button className="secundario" onClick={() => setPagando(a)} disabled={a.status === 'Cancelado'}>
+            💰 Pagamento
+          </button>
+          <button className="secundario" onClick={() => setEditando(a)}>✏️ Editar</button>
+        </div>
+        <button className="link perigo" onClick={() => excluir(a)}>Excluir agendamento</button>
       </li>
     )
   }
