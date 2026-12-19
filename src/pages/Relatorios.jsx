@@ -6,6 +6,7 @@ import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { marcarRelatorioBaixado } from '../lembrete'
 import { NOME_LOJA, PERIODOS, intervaloDo, mesesInteiros, calcularResumo } from '../relatorio'
+import AbrirNoPlanilhas from '../components/AbrirNoPlanilhas'
 
 const CHAVE = 'petshop-relatorio-periodo'
 
@@ -34,6 +35,7 @@ export default function Relatorios({ mesInicial }) {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [baixando, setBaixando] = useState('')
+  const [baixado, setBaixado] = useState('') // nome do arquivo baixado
   const pedido = useRef(0)
 
   // lembra a última escolha
@@ -89,10 +91,10 @@ export default function Relatorios({ mesInicial }) {
     setBaixando('excel')
     try {
       const { gerarExcel } = await import('../relatorioExcel')
-      await gerarExcel(dados, r)
+      setBaixado(await gerarExcel(dados, r))
       marcarBaixado()
     } catch (e) {
-      alert(falha(e, { tela: 'Relatórios', acao: 'gerar planilha Excel' }).replace('salvar', 'gerar a planilha'))
+      alert(falha(e, { tela: 'Relatórios', acao: 'gerar planilha' }).replace('salvar', 'gerar a planilha'))
     }
     setBaixando('')
   }
@@ -136,13 +138,14 @@ export default function Relatorios({ mesInicial }) {
         )}
         <div className="botoes-acao">
           <button className="primario grande" onClick={baixarExcel} disabled={!r || carregando || baixando}>
-            {baixando === 'excel' ? 'Gerando…' : '⬇ Baixar planilha (Excel)'}
+            {baixando === 'excel' ? 'Gerando…' : '📗 Baixar planilha (Google Planilhas)'}
           </button>
           <button className="secundario grande" onClick={baixarPDF} disabled={!r || carregando}>
             🖨️ Baixar PDF
           </button>
         </div>
         <p className="sub dica-valor centralizado">No PDF, escolha "Salvar como PDF" como impressora.</p>
+        {baixado && <AbrirNoPlanilhas nomeArquivo={baixado} onFechar={() => setBaixado('')} />}
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}

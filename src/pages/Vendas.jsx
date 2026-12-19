@@ -6,7 +6,8 @@ import {
 } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
-import { linhasVendas, linhasTotais, baixarCSV } from '../planilha'
+import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
+import AbrirNoPlanilhas from '../components/AbrirNoPlanilhas'
 import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
 
 const CHAVE_TAXA = 'petshop-ultima-taxa-entrega'
@@ -88,6 +89,7 @@ export default function Vendas() {
     return () => clearInterval(t)
   }, [])
   const [baixandoResumo, setBaixandoResumo] = useState(false)
+  const [resumoBaixado, setResumoBaixado] = useState('')
 
   async function baixarResumoHoje() {
     const d = hoje()
@@ -98,10 +100,19 @@ export default function Vendas() {
       .eq('data', d)
       .is('excluido_em', null)
       .order('created_at')
-    setBaixandoResumo(false)
-    if (error) return alert(falha(error, { tela: 'Vendas', acao: 'baixar resumo de hoje', tipo: 'carregar' }))
+    if (error) {
+      setBaixandoResumo(false)
+      return alert(falha(error, { tela: 'Vendas', acao: 'baixar resumo de hoje', tipo: 'carregar' }))
+    }
     data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
-    baixarCSV(`resumo-${d}.csv`, [...linhasVendas(data), ...linhasTotais(data)])
+    const nome = `resumo-${d}.xlsx`
+    try {
+      await baixarPlanilha(nome, [...linhasVendas(data), ...linhasTotais(data)], 'Resumo do dia')
+      setResumoBaixado(nome)
+    } catch (e) {
+      alert(falha(e, { tela: 'Vendas', acao: 'gerar resumo de hoje' }).replace('salvar', 'gerar a planilha'))
+    }
+    setBaixandoResumo(false)
   }
 
   const mapaProdutos = useMemo(() => {
@@ -477,10 +488,11 @@ export default function Vendas() {
           {fimDoDia && (
             <p className="centralizado">
               <button className="link" onClick={baixarResumoHoje} disabled={baixandoResumo}>
-                {baixandoResumo ? 'Preparando…' : '⬇ Baixar resumo de hoje'}
+                {baixandoResumo ? 'Preparando…' : '📗 Baixar resumo de hoje'}
               </button>
             </p>
           )}
+          {resumoBaixado && <AbrirNoPlanilhas nomeArquivo={resumoBaixado} onFechar={() => setResumoBaixado('')} />}
 
           <div className="destaque">
             <span>Total do dia</span>

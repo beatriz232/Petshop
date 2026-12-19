@@ -267,8 +267,7 @@ export async function gerarExcel(dados, r) {
     })), { totais: ['saldo'] })
 
   const buffer = await wb.xlsx.writeBuffer()
-  baixar(
-    `acompanhamento-petshop-${r.de}-a-${r.ate}.xlsx`,
-    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-  )
+  const nome = `acompanhamento-petshop-${r.de}-a-${r.ate}.xlsx`
+  baixar(nome, new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+  return nome
 }

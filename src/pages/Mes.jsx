@@ -5,7 +5,8 @@ import {
 } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
-import { linhasVendas, baixarCSV as gerarCSV } from '../planilha'
+import { linhasVendas, baixarPlanilha } from '../planilha'
+import AbrirNoPlanilhas from '../components/AbrirNoPlanilhas'
 import { marcarRelatorioBaixado } from '../lembrete'
 
 function mudarMes(mes, delta) {
@@ -102,9 +103,20 @@ export default function Mes({ mesInicial }) {
     }
   }, [vendas, pagamentos, mes])
 
-  function baixarCSV() {
-    gerarCSV(`vendas-${mes}.csv`, linhasVendas(vendas))
-    marcarRelatorioBaixado(mes, 'baixou')
+  const [baixado, setBaixado] = useState('')
+  const [gerando, setGerando] = useState(false)
+
+  async function baixarArquivo() {
+    const nome = `vendas-${mes}.xlsx`
+    setGerando(true)
+    try {
+      await baixarPlanilha(nome, linhasVendas(vendas))
+      setBaixado(nome)
+      marcarRelatorioBaixado(mes, 'baixou')
+    } catch (e) {
+      alert(falha(e, { tela: 'Mês', acao: 'gerar planilha do mês' }).replace('salvar', 'gerar a planilha'))
+    }
+    setGerando(false)
   }
 
   const maxDia = Math.max(...r.porDia.map((d) => d.total), 0)
@@ -121,9 +133,10 @@ export default function Mes({ mesInicial }) {
         <p className="sub centralizado">
           De {fmtData(limitesMes(mes).inicio)} a {fmtData(limitesMes(mes).fim)}
         </p>
-        <button className="secundario largo" onClick={baixarCSV} disabled={carregando || vendas.length === 0}>
-          ⬇ Baixar planilha do mês
+        <button className="secundario largo" onClick={baixarArquivo} disabled={carregando || gerando || vendas.length === 0}>
+          {gerando ? 'Gerando…' : '📗 Baixar planilha do mês (Google Planilhas)'}
         </button>
+        {baixado && <AbrirNoPlanilhas nomeArquivo={baixado} onFechar={() => setBaixado('')} />}
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}

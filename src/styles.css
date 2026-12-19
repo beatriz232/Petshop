@@ -398,3 +398,11 @@ a.botao.mapa { background: #2563eb; color: #fff; }
   .folha-impressao .tabela td, .folha-impressao .tabela th { padding: 4px 6px; }
   .folha-impressao .dica { border: 1px solid #e0b060; }
 }
+
+/* ---------- abrir no Google Planilhas ---------- */
+.abrir-planilhas { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--sucesso-claro); border: 1px solid #bfe3c9; text-align: left; }
+.abrir-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--sucesso); }
+.abrir-planilhas p { margin: 8px 0 4px; }
+.abrir-planilhas ol { margin: 4px 0 10px; padding-left: 22px; }
+.abrir-planilhas li { margin: 3px 0; }
+a.botao.planilhas { background: #188038; color: #fff; }

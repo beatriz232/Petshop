@@ -1,29 +1,30 @@
-import { FORMAS, fmtData, fmtHora, arred } from './utils'
+import { FORMAS, fmtHora, arred } from './utils'
 import { entregaDe } from './entregas'
 
-const num = (n, casas = 2) =>
-  Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas === 3 ? 0 : 2, maximumFractionDigits: casas, useGrouping: false })
+// Planilhas simples (.xlsx) que abrem no Google Planilhas (e no Excel).
+// Cada célula pode ser texto, número ou um destes marcadores:
+const moeda = (n) => ({ moeda: Number(n) || 0 })
+const data = (iso) => ({ data: iso })
+const negrito = (t) => ({ negrito: t })
 
-const cel = (t) => {
-  const s = String(t ?? '')
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
+const FMT_MOEDA = '"R$" #,##0.00'
+const FMT_DATA = 'dd/mm/yyyy'
 
-// Uma linha por item vendido
+// Uma linha por item vendido (+ uma linha para a taxa de entrega)
 export function linhasVendas(vendas) {
   const linhas = [
-    ['Data', 'Hora', 'Produto', 'Quantidade', 'Unidade', 'Preço unitário', 'Subtotal', 'Forma de pagamento', 'Cliente'],
+    ['Data', 'Hora', 'Produto', 'Quantidade', 'Unidade', 'Preço unitário', 'Subtotal', 'Forma de pagamento', 'Cliente'].map(negrito),
   ]
   vendas.forEach((v) => {
     v.itens_venda.forEach((i) => {
       linhas.push([
-        fmtData(v.data),
+        data(v.data),
         fmtHora(v.created_at),
         i.produto,
-        num(i.quantidade, 3),
+        Number(i.quantidade),
         i.unidade,
-        num(i.preco_unitario),
-        num(i.subtotal),
+        moeda(i.preco_unitario),
+        moeda(i.subtotal),
         v.forma_pagamento,
         v.clientes?.nome || '',
       ])
@@ -31,7 +32,7 @@ export function linhasVendas(vendas) {
     // taxa de entrega numa linha própria (assim a soma bate com o total)
     const taxa = Number(entregaDe(v)?.taxa) || 0
     if (taxa > 0) {
-      linhas.push([fmtData(v.data), fmtHora(v.created_at), 'Taxa de entrega', '1', 'un', num(taxa), num(taxa), v.forma_pagamento, v.clientes?.nome || ''])
+      linhas.push([data(v.data), fmtHora(v.created_at), 'Taxa de entrega', 1, 'un', moeda(taxa), moeda(taxa), v.forma_pagamento, v.clientes?.nome || ''])
     }
   })
   return linhas
@@ -42,24 +43,49 @@ export function linhasTotais(vendas) {
   const soma = (l) => arred(l.reduce((s, v) => s + Number(v.total), 0))
   return [
     [],
-    ['Resumo'],
-    ['Total', num(soma(vendas)), `${vendas.length} venda(s)`],
+    [negrito('Resumo')],
+    [negrito('Total'), moeda(soma(vendas)), `${vendas.length} venda(s)`],
     ...FORMAS.map((f) => {
       const l = vendas.filter((v) => v.forma_pagamento === f)
-      return [f, num(soma(l)), `${l.length} venda(s)`]
+      return [f, moeda(soma(l)), `${l.length} venda(s)`]
     }),
   ]
 }
 
-// Gera o .csv (abre no Excel) e baixa
-export function baixarCSV(nomeArquivo, linhas) {
-  const csv = '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+// Gera o .xlsx e baixa
+export async function baixarPlanilha(nomeArquivo, linhas, nomeAba = 'Vendas') {
+  const { default: ExcelJS } = await import('exceljs')
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet(nomeAba, { views: [{ state: 'frozen', ySplit: 1 }] })
+  ws.columns = [12, 8, 30, 11, 9, 14, 14, 18, 24].map((width) => ({ width }))
+
+  linhas.forEach((linha) => {
+    const r = ws.addRow([])
+    linha.forEach((v, i) => {
+      const c = r.getCell(i + 1)
+      if (v && typeof v === 'object') {
+        if ('moeda' in v) { c.value = v.moeda; c.numFmt = FMT_MOEDA }
+        else if ('data' in v) {
+          const [a, m, d] = v.data.slice(0, 10).split('-').map(Number)
+          c.value = new Date(Date.UTC(a, m - 1, d))
+          c.numFmt = FMT_DATA
+          c.alignment = { horizontal: 'left' }
+        } else if ('negrito' in v) { c.value = v.negrito; c.font = { bold: true } }
+      } else {
+        c.value = v ?? ''
+      }
+    })
+  })
+
+  const buffer = await wb.xlsx.writeBuffer()
+  const url = URL.createObjectURL(new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  }))
   const a = document.createElement('a')
   a.href = url
   a.download = nomeArquivo
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
