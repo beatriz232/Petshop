@@ -75,6 +75,14 @@ O sistema só funciona com login. Você cria o usuário pelo painel do Supabase:
 
 Assim, só quem você cadastrar no passo acima consegue entrar.
 
+**Liberar o acesso (lista de usuários autorizados):** além de ter login, o e-mail precisa estar na lista `usuarios_autorizados` (criada pelo `07_usuarios_autorizados.sql`; na primeira vez ele já coloca na lista todos os usuários que existem). Para cada usuário **novo**, depois de criá-lo, rode no **SQL Editor**:
+
+```
+insert into usuarios_autorizados (email) values ('email-da-pessoa@exemplo.com');
+```
+
+Para tirar o acesso de alguém: `delete from usuarios_autorizados where email = 'email-da-pessoa@exemplo.com';`. Quem não está na lista consegue entrar, mas vê a mensagem **"Acesso não liberado"** e nenhum dado.
+
 ## Passo 4 — Pegar as chaves e colocar no arquivo `.env`
 
 1. No Supabase, clique em **Project Settings** (engrenagem) → **API** (ou **Data API** / **API Keys**).
@@ -169,7 +177,7 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 
 ## Segurança dos dados
 
-- Só usuários logados conseguem ler ou gravar (RLS ativado no Supabase).
+- Só usuários logados **e** com o e-mail na lista `usuarios_autorizados` conseguem ler ou gravar (RLS ativado no Supabase).
 - O banco **não permite apagar** vendas, itens, pagamentos nem clientes — "excluir" só marca o registro com a data em `excluido_em`.
 - Todas as tabelas guardam a data e hora de criação (`created_at`).
 - Para ter uma cópia extra, baixe a planilha de cada mês e guarde no seu computador ou no Google Drive.

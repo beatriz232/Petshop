@@ -9,7 +9,7 @@ import Receber from './pages/Receber'
 import Lixeira from './pages/Lixeira'
 import Historico from './pages/Historico'
 import Relatorios from './pages/Relatorios'
-import { enviarErrosPendentes } from './erros'
+import { enviarErrosPendentes, falha } from './erros'
 import { iniciarTempoReal, useConexao } from './realtime'
 import StatusSalvamento from './components/StatusSalvamento'
 import Avisos from './components/Avisos'
@@ -31,7 +31,8 @@ export default function App() {
   const [aba, setAba] = useState('vendas')
   const [mesAberto, setMesAberto] = useState(null) // mês pedido pelo lembrete
   const conectado = useConexao()
-  const lembrete = useLembrete(sessao)
+  const autorizado = useAutorizado(sessao)
+  const lembrete = useLembrete(autorizado ? sessao : null)
 
   useEffect(() => {
     if (!configurado) return
@@ -44,7 +45,7 @@ export default function App() {
   useEffect(() => { if (sessao) enviarErrosPendentes() }, [sessao])
 
   // atualização automática enquanto estiver logado
-  const logado = Boolean(sessao)
+  const logado = Boolean(sessao) && autorizado === true
   useEffect(() => { if (logado) return iniciarTempoReal() }, [logado])
 
   function irPara(id) {
@@ -68,6 +69,8 @@ export default function App() {
 
   if (sessao === undefined) return <div className="centro">Carregando…</div>
   if (!sessao) return <Login />
+  if (autorizado === null) return <div className="centro">Carregando…</div>
+  if (autorizado === false) return <SemAutorizacao email={sessao.user.email} />
 
   return (
     <div className="app">
@@ -113,6 +116,54 @@ export default function App() {
       <Avisos />
     </div>
   )
+}
+
+// O e-mail logado está na lista usuarios_autorizados? (sql/07_usuarios_autorizados.sql)
+// null = verificando. A proteção de verdade é a do banco (RLS); isto só mostra
+// uma mensagem clara em vez de telas vazias. Se a verificação falhar (sem
+// internet, SQL ainda não rodado), deixa entrar: o banco continua protegendo.
+function useAutorizado(sessao) {
+  const [autorizado, setAutorizado] = useState(null)
+  const usuario = sessao?.user.id ?? null
+
+  useEffect(() => {
+    if (!usuario) return setAutorizado(null)
+    let cancelado = false
+    setAutorizado(null)
+    supabase.rpc('usuario_autorizado').then(({ data, error }) => {
+      if (cancelado) return
+      if (error) {
+        // PGRST202 = função ainda não existe (SQL 07 não rodado): não é falha
+        if (error.code !== 'PGRST202') falha(error, { tela: 'Login', acao: 'verificar autorização', tipo: 'carregar' })
+        return setAutorizado(true)
+      }
+      setAutorizado(data !== false)
+    })
+    return () => { cancelado = true }
+  }, [usuario])
+
+  return autorizado
+}
+
+function SemAutorizacao({ email }) {
+  const [erro, setErro] = useState('')
+  return (
+    <div className="centro">
+      <div className="cartao">
+        <h2>Acesso não liberado</h2>
+        <p>O e-mail <b>{email}</b> entrou, mas não está na lista de usuários autorizados deste sistema.</p>
+        <p className="sub">Peça ao responsável para liberar o seu e-mail.</p>
+        {erro && <p className="erro">{erro}</p>}
+        <button className="primario largo" onClick={() => sair(setErro)}>Sair</button>
+      </div>
+    </div>
+  )
+}
+
+// Sair: mostra o erro se não conseguir (ex.: sem internet)
+async function sair(mostrarErro) {
+  const { error } = await supabase.auth.signOut()
+  if (error) mostrarErro(falha(error, { tela: 'Topo', acao: 'sair', tipo: 'salvar' }).replace('salvar', 'sair'))
 }
 
 // Faixa "Já baixou o relatório?": último dia do mês e 5 primeiros dias do seguinte
