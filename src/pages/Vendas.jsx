@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
-  lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, horaAgora,
+  lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, horaAgora, campoDeReais,
 } from '../utils'
 import { falha } from '../erros'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
@@ -28,7 +28,6 @@ function textoTroco(v) {
 }
 
 const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
-const numParaCampo = (n) => String(n).replace('.', ',')
 
 export default function Vendas() {
   // ---- cadastros auxiliares ----
@@ -146,7 +145,7 @@ export default function Vendas() {
       if (campo === 'produto') {
         const p = mapaProdutos.get(valor.trim().toLowerCase())
         if (p) {
-          item.preco = numParaCampo(p.ultimo_preco)
+          item.preco = campoDeReais(p.ultimo_preco)
           item.unidade = p.ultima_unidade
         }
       }

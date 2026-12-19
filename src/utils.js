@@ -124,6 +124,12 @@ export const emCentavos = (v) => Math.round((Number(v) || 0) * 100)
 // 1250 → 12.5 (para gravar no banco ou mostrar com brl)
 export const reais = (centavos) => centavos / 100
 
+// Texto para um campo de valor: 1250 → "12,50"
+export const campoDeCentavos = (c) => (c / 100).toFixed(2).replace('.', ',')
+
+// Valor que veio do banco → texto do campo: 12.5 → "12,50" (vazio se não houver)
+export const campoDeReais = (v) => (v === undefined || v === null ? '' : campoDeCentavos(emCentavos(v)))
+
 // Subtotal igual ao do banco: round(quantidade × preço, 2).
 // quantidade em milésimos (0,5 kg = 500), preço em centavos.
 export function subtotalCentavos(milesimos, centavos) {

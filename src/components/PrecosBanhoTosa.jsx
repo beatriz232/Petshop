@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
-import { PORTES, lerCentavos, emCentavos, reais } from '../utils'
+import { PORTES, lerCentavos, reais, campoDeReais } from '../utils'
 import { falha } from '../erros'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, chavePreco } from '../banhotosa'
-
-const numParaCampo = (n) => (n === undefined || n === null ? '' : (emCentavos(n) / 100).toFixed(2).replace('.', ','))
 
 // Valores padrão por serviço e porte (preenchem o agendamento automaticamente)
 export default function PrecosBanhoTosa() {
@@ -22,7 +20,7 @@ export default function PrecosBanhoTosa() {
     const { data, error } = await supabase.from('precos_banho_tosa').select('chave, valor')
     setCarregando(false)
     if (error) return setErro(falha(error, { tela: 'Banho e Tosa', acao: 'carregar preços', tipo: 'carregar' }))
-    setCampos(Object.fromEntries(data.map((l) => [l.chave, numParaCampo(l.valor)])))
+    setCampos(Object.fromEntries(data.map((l) => [l.chave, campoDeReais(l.valor)])))
     setAlterado(false)
   }
 

@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
-import { brl, hoje, fmtData, lerCentavos, emCentavos, reais, novoId } from '../utils'
+import { brl, hoje, fmtData, lerCentavos, reais, novoId, campoDeCentavos, campoDeReais } from '../utils'
 import { falha } from '../erros'
 import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, valorSugeridoCentavos, fmtHorario, textoServicos } from '../banhotosa'
 import ClienteForm from './ClienteForm'
 import AnimalForm from './AnimalForm'
 import EscolherCliente from './EscolherCliente'
-
-// centavos -> texto do campo (ex.: 12,50)
-const campoDeCentavos = (c) => (c / 100).toFixed(2).replace('.', ',')
 
 // Novo agendamento ou edição de um existente (tela cheia, com "Voltar").
 export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onCancelar }) {
@@ -29,10 +26,10 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const [animalId, setAnimalId] = useState(agendamento?.animal_id || '')
   const [servicos, setServicos] = useState(agendamento?.servicos || [])
   const [servicoOutro, setServicoOutro] = useState(agendamento?.servico_outro || '')
-  const [valor, setValor] = useState(editando ? campoDeCentavos(emCentavos(agendamento.valor)) : '')
+  const [valor, setValor] = useState(editando ? campoDeReais(agendamento.valor) : '')
   const [valorManual, setValorManual] = useState(editando)
   const [busca_entrega, setBuscaEntrega] = useState(agendamento?.busca_entrega || false)
-  const [taxa, setTaxa] = useState(editando && agendamento.busca_entrega ? campoDeCentavos(emCentavos(agendamento.taxa_busca)) : '')
+  const [taxa, setTaxa] = useState(editando && agendamento.busca_entrega ? campoDeReais(agendamento.taxa_busca) : '')
   const [taxaManual, setTaxaManual] = useState(editando && agendamento.busca_entrega)
   const [observacoes, setObservacoes] = useState(agendamento?.observacoes || '')
 
@@ -88,7 +85,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
     if (!valorManual) setValor(sugerido ? campoDeCentavos(sugerido) : '')
   }, [sugerido, valorManual])
   useEffect(() => {
-    if (busca_entrega && !taxaManual) setTaxa(precos[CHAVE_TAXA] ? campoDeCentavos(emCentavos(precos[CHAVE_TAXA])) : '')
+    if (busca_entrega && !taxaManual) setTaxa(precos[CHAVE_TAXA] ? campoDeReais(precos[CHAVE_TAXA]) : '')
   }, [busca_entrega, taxaManual, precos])
 
   // aviso de horário repetido (não bloqueia)
