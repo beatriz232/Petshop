@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../supabase'
 import { FORMAS, brl, hoje, fmtData } from '../utils'
 import { gravar } from '../salvamento'
+import { estornarPagamento } from '../banhotosa'
 
 // Registrar (ou desfazer) o pagamento de um atendimento de banho e tosa.
 export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancelar }) {
@@ -30,15 +31,21 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
     e.preventDefault()
     if (!forma) return setErro('Escolha a forma de pagamento.')
     if (!data) return setErro('Informe a data.')
-    salvarNoBanco({ forma_pagamento: forma, data_pagamento: data }, 'registrar pagamento do banho e tosa',
+    // um pagamento novo encerra um estorno anterior (que sai da Lixeira; fica no Histórico)
+    salvarNoBanco({ forma_pagamento: forma, data_pagamento: data, estorno_forma: null, estorno_data: null, estornado_em: null },
+      'registrar pagamento do banho e tosa',
       `✓ Pagamento do ${nomeAnimal} registrado (${forma})`)
   }
 
-  function desfazer() {
-    if (!confirm(`Desfazer o pagamento (${a.forma_pagamento}) de ${brl(a.total)} do ${nomeAnimal}?` +
-      (a.forma_pagamento === 'A prazo' ? '\n\nO valor sai das Contas a receber do cliente.' : ''))) return
-    salvarNoBanco({ forma_pagamento: null, data_pagamento: null }, 'desfazer pagamento do banho e tosa',
-      `✓ Pagamento do ${nomeAnimal} desfeito`)
+  async function estornar() {
+    if (!confirm(`Estornar o pagamento (${a.forma_pagamento}) de ${brl(a.total)} do ${nomeAnimal}?` +
+      (a.forma_pagamento === 'A prazo' ? '\n\nO valor sai das Contas a receber do cliente.' : '') +
+      '\n\nO estorno vai para a Lixeira (dá para restaurar) e fica no Histórico.')) return
+    setSalvando(true)
+    setErro('')
+    const r = await estornarPagamento(a, () => onSalvo())
+    setSalvando(false)
+    if (!r.ok) setErro(r.mensagem)
   }
 
   return (
@@ -72,7 +79,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
         </div>
         {a.forma_pagamento && (
           <p className="centralizado">
-            <button type="button" className="link perigo" onClick={desfazer} disabled={salvando}>Desfazer pagamento</button>
+            <button type="button" className="link perigo" onClick={estornar} disabled={salvando}>Estornar pagamento</button>
           </p>
         )}
       </form>

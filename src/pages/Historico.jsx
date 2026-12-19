@@ -53,6 +53,20 @@ const CAMPOS = {
   saiu_em: 'Saiu para entrega às',
   entregue_em: 'Entregue às',
   cancelada_em: 'Cancelada às',
+  estorno_forma: 'Pagamento estornado (forma)',
+  estorno_data: 'Pagamento estornado (data)',
+  estornado_em: 'Estornado em',
+}
+
+// Estorno de banho e tosa aparece como "edição" no banco: dá um nome claro
+function acaoDe(h) {
+  if (h.tabela === 'agendamentos' && h.acao === 'edição') {
+    if (h.antes?.forma_pagamento && !h.depois?.forma_pagamento && h.depois?.estornado_em)
+      return { nome: 'Estorno de pagamento (foi para a Lixeira)', classe: 'perigo-etq' }
+    if (h.antes?.estornado_em && !h.depois?.estornado_em && h.depois?.forma_pagamento)
+      return { nome: 'Pagamento restaurado (saiu da Lixeira)', classe: 'ok-etq' }
+  }
+  return ACOES[h.acao] || { nome: h.acao, classe: '' }
 }
 
 const OCULTOS = new Set(['id', 'created_at', 'itens'])
@@ -245,7 +259,7 @@ export default function Historico() {
                 <div className="hist-topo">
                   <span>
                     <strong>{TABELAS[h.tabela] || h.tabela}</strong>{' '}
-                    <span className={`etiqueta ${ACOES[h.acao]?.classe || ''}`}>{ACOES[h.acao]?.nome || h.acao}</span>
+                    <span className={`etiqueta ${acaoDe(h).classe}`}>{acaoDe(h).nome}</span>
                   </span>
                   <small className="sub">{fmtDataHora(h.created_at)}</small>
                 </div>

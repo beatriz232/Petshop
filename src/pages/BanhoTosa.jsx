@@ -6,6 +6,7 @@ import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import {
   STATUS, fmtHorario, textoServicos, linkWhatsApp, mensagemConfirmacao, mensagemPronto, classeStatus,
+  estornarPagamento,
 } from '../banhotosa'
 import AgendamentoForm from '../components/AgendamentoForm'
 import PagamentoAgendamento from '../components/PagamentoAgendamento'
@@ -35,6 +36,7 @@ export default function BanhoTosa() {
   const [editando, setEditando] = useState(null) // null | {} (novo) | agendamento
   const [pagando, setPagando] = useState(null)
   const [mudando, setMudando] = useState(null) // id do agendamento com status sendo salvo
+  const [pedeEstorno, setPedeEstorno] = useState(null) // atendimento pago que tentaram cancelar
   const diaDeHoje = useSeguirHoje(setDia) // a agenda acompanha a virada do dia
 
   const semanaIni = inicioSemana(dia)
@@ -76,9 +78,10 @@ export default function BanhoTosa() {
 
   async function mudarStatus(a, status) {
     if (status === a.status) return
+    // já pago: não cancela direto, pede o estorno antes
+    if (status === 'Cancelado' && a.forma_pagamento) return setPedeEstorno(a)
     if (status === 'Cancelado' && !confirm(
-      `Cancelar o atendimento do ${a.animais?.nome} (${fmtData(a.data)} às ${fmtHorario(a.horario)})?` +
-      (a.forma_pagamento === 'A prazo' ? '\n\nEle estava "A prazo": o valor sai das Contas a receber do cliente.' : '')
+      `Cancelar o atendimento do ${a.animais?.nome} (${fmtData(a.data)} às ${fmtHorario(a.horario)})?`
     )) return
     setMudando(a.id)
     await gravar({
@@ -284,6 +287,14 @@ export default function BanhoTosa() {
         </div>
       ))}
 
+      {pedeEstorno && (
+        <AvisoEstorno
+          agendamento={pedeEstorno}
+          onFechar={() => setPedeEstorno(null)}
+          onEstornado={() => { setPedeEstorno(null); carregar(true) }}
+        />
+      )}
+
       {pagando && (
         <PagamentoAgendamento
           agendamento={pagando}
@@ -291,6 +302,44 @@ export default function BanhoTosa() {
           onSalvo={() => { setPagando(null); carregar(true) }}
         />
       )}
+    </div>
+  )
+}
+
+// "Estorne o pagamento antes de cancelar" + botão de estornar
+function AvisoEstorno({ agendamento: a, onFechar, onEstornado }) {
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+  const nome = a.animais?.nome || 'animal'
+
+  async function estornar() {
+    setSalvando(true)
+    setErro('')
+    const r = await estornarPagamento(a, onEstornado)
+    setSalvando(false)
+    if (!r.ok) setErro(r.mensagem)
+  }
+
+  return (
+    <div className="modal-fundo" onClick={onFechar}>
+      <div className="cartao modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Estorne o pagamento antes de cancelar">
+        <h3>Estorne o pagamento antes de cancelar</h3>
+        <p>
+          O atendimento do <b>{nome}</b> já está pago ({a.forma_pagamento}, {brl(a.total)}, em {fmtData(a.data_pagamento)}).
+          Para cancelar, primeiro estorne o pagamento.
+        </p>
+        <p className="sub">
+          {a.forma_pagamento === 'A prazo' ? 'O valor sai das Contas a receber do cliente. ' : ''}
+          O estorno vai para a Lixeira (dá para restaurar) e fica no Histórico. Depois, marque o atendimento como Cancelado.
+        </p>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <div className="acoes">
+          <button type="button" onClick={onFechar} disabled={salvando}>Voltar</button>
+          <button type="button" className="primario" onClick={estornar} disabled={salvando}>
+            {salvando ? 'Estornando…' : 'Estornar pagamento'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
