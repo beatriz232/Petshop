@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
-import { brl, fmtData, fmtDataHora, fmtQtd, mensagemErro } from '../utils'
+import { brl, fmtData, fmtDataHora, fmtQtd } from '../utils'
+import { falha } from '../erros'
 
 export default function Lixeira() {
   const [vendas, setVendas] = useState([])
@@ -40,7 +41,7 @@ export default function Lixeira() {
       setPagamentos(p)
       setAnimais(a)
     } catch (e) {
-      setErro(mensagemErro(e))
+      setErro(falha(e, { tela: 'Lixeira', acao: 'carregar lixeira', tipo: 'carregar' }))
     }
     setCarregando(false)
   }
@@ -50,7 +51,7 @@ export default function Lixeira() {
   async function restaurar(tabela, id, descricao) {
     if (!confirm(`Restaurar ${descricao}?`)) return
     const { error } = await supabase.from(tabela).update({ excluido_em: null }).eq('id', id)
-    if (error) return alert(mensagemErro(error))
+    if (error) return alert(falha(error, { tela: 'Lixeira', acao: `restaurar (${tabela})` }))
     carregar()
   }
 

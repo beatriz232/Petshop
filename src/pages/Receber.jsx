@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import ClienteDetalhe from './ClienteDetalhe'
-import { brl, fmtData, arred, mensagemErro } from '../utils'
+import { brl, fmtData, arred } from '../utils'
+import { falha } from '../erros'
 
 export default function Receber() {
   const [clientes, setClientes] = useState([])
@@ -22,7 +23,7 @@ export default function Receber() {
       )
       setClientes(linhas)
     } catch (e) {
-      setErro(mensagemErro(e))
+      setErro(falha(e, { tela: 'A receber', acao: 'carregar clientes', tipo: 'carregar' }))
     }
     setCarregando(false)
   }

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import {
-  FORMAS, brl, mesAtual, limitesMes, nomeMes, fmtData, fmtHora, fmtQtd, arred, mensagemErro,
+  FORMAS, brl, mesAtual, limitesMes, nomeMes, fmtData, fmtHora, fmtQtd, arred,
 } from '../utils'
+import { falha } from '../erros'
 
 function mudarMes(mes, delta) {
   const [a, m] = mes.split('-').map(Number)
@@ -44,7 +45,7 @@ export default function Mes() {
       setVendas(v)
       setPagamentos(p)
     } catch (e) {
-      setErro(mensagemErro(e))
+      setErro(falha(e, { tela: 'Mês', acao: 'carregar fechamento do mês', tipo: 'carregar' }))
     }
     setCarregando(false)
   }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
-import { mensagemErro } from '../utils'
+import { falha } from '../erros'
 
 // Formulário de cadastro/edição de cliente, exibido em um modal.
 export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
@@ -29,7 +29,7 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
       : supabase.from('clientes').insert(dados)
     const { data, error } = await q.select().single()
     setSalvando(false)
-    if (error) return setErro(mensagemErro(error))
+    if (error) return setErro(falha(error, { tela: 'Cadastro de cliente', acao: cliente?.id ? 'editar cliente' : 'cadastrar cliente' }))
     onSalvo(data)
   }
 

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
-  lerNumero, arred, mensagemErro, novoId,
+  lerNumero, arred, novoId,
 } from '../utils'
+import { falha } from '../erros'
 
 const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
 const numParaCampo = (n) => String(n).replace('.', ',')
@@ -35,7 +36,9 @@ export default function Vendas() {
       supabase.from('clientes').select('id, nome, telefone').order('nome'),
     ])
     if (!p.error) setProdutos(p.data)
+    else falha(p.error, { tela: 'Vendas', acao: 'carregar produtos', tipo: 'carregar' })
     if (!c.error) setClientes(c.data)
+    else falha(c.error, { tela: 'Vendas', acao: 'carregar clientes', tipo: 'carregar' })
   }
 
   async function carregarVendas(d = dia) {
@@ -48,7 +51,7 @@ export default function Vendas() {
       .is('excluido_em', null)
       .order('created_at', { ascending: false })
     setCarregando(false)
-    if (error) return setErroLista(mensagemErro(error))
+    if (error) return setErroLista(falha(error, { tela: 'Vendas', acao: 'carregar vendas do dia', tipo: 'carregar' }))
     data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
     setVendas(data)
   }
@@ -139,7 +142,7 @@ export default function Vendas() {
 
     if (error) {
       // NÃO limpa o formulário: o dono pode tentar de novo
-      return setErro(mensagemErro(error))
+      return setErro(falha(error, { tela: 'Vendas', acao: 'salvar venda' }))
     }
 
     setSucesso(
@@ -159,7 +162,7 @@ export default function Vendas() {
     const resumo = v.itens_venda.map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join('\n')
     if (!confirm(`Mover para a Lixeira a venda de ${brl(v.total)}?\n\n${resumo}\n\nVocê pode restaurá-la depois na aba Lixeira.`)) return
     const { error } = await supabase.from('vendas').update({ excluido_em: new Date().toISOString() }).eq('id', v.id)
-    if (error) return alert(mensagemErro(error))
+    if (error) return alert(falha(error, { tela: 'Vendas', acao: 'excluir venda' }))
     carregarVendas(dia)
   }
 

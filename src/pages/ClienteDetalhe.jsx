@@ -3,8 +3,9 @@ import { supabase } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import AnimalForm from '../components/AnimalForm'
 import {
-  FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, mensagemErro, novoId,
+  FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, novoId,
 } from '../utils'
+import { falha } from '../erros'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [cliente, setCliente] = useState(null)
@@ -50,8 +51,8 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         .is('excluido_em', null),
     ])
     setCarregando(false)
-    const falha = c.error || d.error || a.error || v.error || p.error
-    if (falha) return setErroCarga(mensagemErro(falha))
+    const falhou = c.error || d.error || a.error || v.error || p.error
+    if (falhou) return setErroCarga(falha(falhou, { tela: 'Cliente', acao: 'carregar cliente', tipo: 'carregar' }))
     setCliente(c.data)
     setDados(d.data)
     setAnimais(a.data)
@@ -88,7 +89,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
     })
     setSalvando(false)
     // código 23505 = já gravado numa tentativa anterior (não duplica)
-    if (error && error.code !== '23505') return setErro(mensagemErro(error))
+    if (error && error.code !== '23505') return setErro(falha(error, { tela: 'Cliente', acao: 'registrar pagamento' }))
 
     setSucesso(`✓ Pagamento de ${brl(valorNum)} registrado.`)
     setIdPag(novoId())
@@ -105,14 +106,14 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   async function excluirPagamento(p) {
     if (!confirm(`Mover para a Lixeira o pagamento de ${brl(p.valor)} (${p.forma_pagamento}) de ${fmtData(p.data)}?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
     const { error } = await supabase.from('pagamentos').update({ excluido_em: new Date().toISOString() }).eq('id', p.id)
-    if (error) return alert(mensagemErro(error))
+    if (error) return alert(falha(error, { tela: 'Cliente', acao: 'excluir pagamento' }))
     carregar()
   }
 
   async function excluirAnimal(an) {
     if (!confirm(`Mover para a Lixeira o animal "${an.nome}"?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
     const { error } = await supabase.from('animais').update({ excluido_em: new Date().toISOString() }).eq('id', an.id)
-    if (error) return alert(mensagemErro(error))
+    if (error) return alert(falha(error, { tela: 'Cliente', acao: 'excluir animal' }))
     carregar()
   }
 

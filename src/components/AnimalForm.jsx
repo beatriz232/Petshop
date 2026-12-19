@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
-import { PORTES, mensagemErro } from '../utils'
+import { PORTES } from '../utils'
+import { falha } from '../erros'
 
 // Cadastro/edição de animal de um cliente, exibido em um modal.
 export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
@@ -28,7 +29,7 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
       : supabase.from('animais').insert({ ...dados, cliente_id: clienteId })
     const { data, error } = await q.select().single()
     setSalvando(false)
-    if (error) return setErro(mensagemErro(error))
+    if (error) return setErro(falha(error, { tela: 'Cadastro de animal', acao: animal?.id ? 'editar animal' : 'cadastrar animal' }))
     onSalvo(data)
   }
 

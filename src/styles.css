@@ -253,3 +253,20 @@ button.link.perigo, .perigo { color: var(--perigo); }
   .dados-cliente dd { margin-bottom: 8px; }
 }
 .obs-animal { margin: 6px 0 0; color: var(--alerta); background: var(--alerta-claro); padding: 6px 10px; border-radius: 8px; font-size: .9rem; }
+
+/* ---------- histórico ---------- */
+.grade-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.atalhos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.atalhos button { flex: 1 1 120px; }
+.etiqueta.perigo-etq { background: var(--perigo-claro); color: var(--perigo); }
+.etiqueta.ok-etq { background: var(--sucesso-claro); color: var(--sucesso); }
+.hist-corpo { margin-top: 8px; }
+.hist-corpo .dados-cliente { margin-bottom: 6px; }
+.mudancas th { text-align: left; font-size: .85rem; color: var(--suave); padding: 4px 6px; }
+.mudancas td { word-break: break-word; }
+.mudancas .antes { color: var(--perigo); text-decoration: line-through; }
+.mudancas .depois { color: var(--sucesso); font-weight: 600; }
+.msg-tecnica { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; background: #f4f6f8; padding: 8px 10px; border-radius: 8px; word-break: break-word; }
+.tecnico { margin-top: 6px; }
+.tecnico summary { cursor: pointer; color: var(--primaria); font-size: .9rem; padding: 6px 0; }
+.tecnico pre { font-size: .75rem; background: #f4f6f8; padding: 10px; border-radius: 8px; overflow-x: auto; max-height: 320px; }

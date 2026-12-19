@@ -5,12 +5,15 @@ import Vendas from './pages/Vendas'
 import Mes from './pages/Mes'
 import Receber from './pages/Receber'
 import Lixeira from './pages/Lixeira'
+import Historico from './pages/Historico'
+import { enviarErrosPendentes } from './erros'
 
 const ABAS = [
   { id: 'vendas', nome: 'Vendas' },
   { id: 'mes', nome: 'Mês' },
   { id: 'receber', nome: 'A receber' },
   { id: 'lixeira', nome: 'Lixeira' },
+  { id: 'historico', nome: 'Histórico' },
 ]
 
 export default function App() {
@@ -23,6 +26,9 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_ev, s) => setSessao(s))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // erros guardados no navegador (ex.: sem internet) vão para o banco ao entrar
+  useEffect(() => { if (sessao) enviarErrosPendentes() }, [sessao])
 
   if (!configurado) {
     return (
@@ -65,6 +71,7 @@ export default function App() {
         {aba === 'mes' && <Mes />}
         {aba === 'receber' && <Receber />}
         {aba === 'lixeira' && <Lixeira />}
+        {aba === 'historico' && <Historico />}
       </main>
     </div>
   )
