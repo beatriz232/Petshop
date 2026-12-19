@@ -2,28 +2,9 @@ import { fmtData, fmtHora, fmtDataHora, fmtQtd } from './utils'
 import { entregaDe, enderecoCompleto } from './entregas'
 import { fmtHorario, textoServicos } from './banhotosa'
 import { NOME_LOJA, taxaDaVenda } from './relatorio'
+import { FMT_MOEDA as MOEDA, FMT_DATA as DATA, TIPO_XLSX, dataExcel as comoData, baixarArquivo } from './arquivo'
 
-const MOEDA = '"R$" #,##0.00'
-const DATA = 'dd/mm/yyyy'
 const COR_CABECALHO = 'FF0F766E'
-
-// "2026-12-19" -> Date em UTC (o Excel mostra exatamente esse dia)
-const comoData = (iso) => {
-  if (!iso) return null
-  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
-  return new Date(Date.UTC(a, m - 1, d))
-}
-
-function baixar(nome, blob) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nome
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
 
 // colunas: [{ titulo, chave, largura, tipo: 'moeda' | 'data' | 'numero' | undefined }]
 function aba(wb, nome, colunas, linhas, { totais = [] } = {}) {
@@ -268,6 +249,6 @@ export async function gerarExcel(dados, r) {
 
   const buffer = await wb.xlsx.writeBuffer()
   const nome = `acompanhamento-petshop-${r.de}-a-${r.ate}.xlsx`
-  baixar(nome, new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+  baixarArquivo(nome, new Blob([buffer], { type: TIPO_XLSX }))
   return nome
 }

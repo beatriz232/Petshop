@@ -1,14 +1,12 @@
 import { FORMAS, fmtHora, somarReais } from './utils'
 import { entregaDe, taxaCobrada } from './entregas'
+import { FMT_MOEDA, FMT_DATA, TIPO_XLSX, dataExcel, baixarArquivo } from './arquivo'
 
 // Planilhas simples (.xlsx) que abrem no Google Planilhas (e no Excel).
 // Cada célula pode ser texto, número ou um destes marcadores:
 const moeda = (n) => ({ moeda: Number(n) || 0 })
 const data = (iso) => ({ data: iso })
 const negrito = (t) => ({ negrito: t })
-
-const FMT_MOEDA = '"R$" #,##0.00'
-const FMT_DATA = 'dd/mm/yyyy'
 
 // Uma linha por item vendido (+ uma linha para a taxa de entrega)
 export function linhasVendas(vendas) {
@@ -66,8 +64,7 @@ export async function baixarPlanilha(nomeArquivo, linhas, nomeAba = 'Vendas') {
       if (v && typeof v === 'object') {
         if ('moeda' in v) { c.value = v.moeda; c.numFmt = FMT_MOEDA }
         else if ('data' in v) {
-          const [a, m, d] = v.data.slice(0, 10).split('-').map(Number)
-          c.value = new Date(Date.UTC(a, m - 1, d))
+          c.value = dataExcel(v.data)
           c.numFmt = FMT_DATA
           c.alignment = { horizontal: 'left' }
         } else if ('negrito' in v) { c.value = v.negrito; c.font = { bold: true } }
@@ -78,14 +75,5 @@ export async function baixarPlanilha(nomeArquivo, linhas, nomeAba = 'Vendas') {
   })
 
   const buffer = await wb.xlsx.writeBuffer()
-  const url = URL.createObjectURL(new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nomeArquivo
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+  baixarArquivo(nomeArquivo, new Blob([buffer], { type: TIPO_XLSX }))
 }
