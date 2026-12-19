@@ -358,3 +358,43 @@ label > small { display: block; margin-top: 4px; font-weight: 400; }
 a.botao.mapa { background: #2563eb; color: #fff; }
 .resumo-entregas { margin-top: 12px; }
 @media (min-width: 700px) { .resumo-entregas { grid-template-columns: repeat(4, 1fr); } }
+
+/* ---------- relatórios ---------- */
+.periodo { font-weight: 700; font-size: 1.05rem; margin-top: 12px; }
+.tabela th { text-align: left; font-size: .85rem; color: var(--suave); font-weight: 600; padding: 6px; }
+.tabela th.dir { text-align: right; }
+.grafico-bloco { margin-bottom: 8px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; margin-bottom: 6px; }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.amostra { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.cor-vendas { background: #0d9488; }
+.cor-banho { background: #d97706; }
+.dica-grafico { min-height: 44px; font-size: .9rem; padding: 6px 10px; border-radius: 8px; background: #f4f6f8; margin-bottom: 6px; }
+.barra-col { cursor: pointer; outline: none; padding: 0 1px; border-radius: 4px; }
+.barra-col.focada, .barra-col:focus-visible { background: #eef6f5; }
+.barra-area.empilhada { flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 2px; }
+.empilhada .seg { width: 100%; min-height: 2px; flex: none; }
+.empilhada .seg:first-child { border-radius: 4px 4px 0 0; }
+
+/* ---------- impressão (Baixar PDF) ---------- */
+@media screen {
+  #area-impressao { display: none; }
+}
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff; }
+  #root { display: none !important; }
+  #area-impressao { display: block; }
+  .folha-impressao { font-size: 11pt; color: #000; }
+  .folha-impressao header { border-bottom: 2px solid #0f766e; margin-bottom: 12px; padding-bottom: 6px; }
+  .folha-impressao h1 { font-size: 18pt; margin: 0 0 4px; }
+  .folha-impressao header p { margin: 2px 0; }
+  .folha-impressao .cartao { box-shadow: none; border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; break-inside: avoid; }
+  .folha-impressao .numeros { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .folha-impressao .numeros > .cartao { margin: 0; }
+  .folha-impressao .numero strong { font-size: 13pt; }
+  .folha-impressao .grade-2 { grid-template-columns: 1fr 1fr; }
+  .folha-impressao details summary { display: none; }
+  .folha-impressao .tabela td, .folha-impressao .tabela th { padding: 4px 6px; }
+  .folha-impressao .dica { border: 1px solid #e0b060; }
+}

@@ -8,6 +8,7 @@ import Mes from './pages/Mes'
 import Receber from './pages/Receber'
 import Lixeira from './pages/Lixeira'
 import Historico from './pages/Historico'
+import Relatorios from './pages/Relatorios'
 import { enviarErrosPendentes } from './erros'
 import { iniciarTempoReal, useConexao } from './realtime'
 import { mesDoLembrete, nomeDoMes, jaBaixou, marcarRelatorioBaixado } from './lembrete'
@@ -16,6 +17,7 @@ const ABAS = [
   { id: 'vendas', nome: 'Vendas' },
   { id: 'banho', nome: 'Banho e Tosa' },
   { id: 'entregas', nome: 'Entregas' },
+  { id: 'relatorios', nome: 'Relatórios' },
   { id: 'mes', nome: 'Mês' },
   { id: 'receber', nome: 'A receber' },
   { id: 'lixeira', nome: 'Lixeira' },
@@ -45,7 +47,7 @@ export default function App() {
 
   function irPara(id) {
     setAba(id)
-    if (id !== 'mes') setMesAberto(null)
+    if (id !== 'relatorios') setMesAberto(null)
   }
 
   if (!configurado) {
@@ -89,7 +91,7 @@ export default function App() {
         <div className="faixa-lembrete" role="status">
           <span>📋 Já baixou o relatório de <b>{nomeDoMes(lembrete.mes)}</b>? É sua cópia de segurança.</span>
           <div className="faixa-botoes">
-            <button className="primario" onClick={() => { setMesAberto(lembrete.mes); setAba('mes') }}>Baixar agora</button>
+            <button className="primario" onClick={() => { setMesAberto(lembrete.mes); setAba('relatorios') }}>Baixar agora</button>
             <button onClick={() => marcarRelatorioBaixado(lembrete.mes, 'ja_baixei')}>Já baixei</button>
           </div>
         </div>
@@ -98,7 +100,8 @@ export default function App() {
         {aba === 'vendas' && <Vendas />}
         {aba === 'banho' && <BanhoTosa />}
         {aba === 'entregas' && <Entregas />}
-        {aba === 'mes' && <Mes key={mesAberto || 'atual'} mesInicial={mesAberto} />}
+        {aba === 'mes' && <Mes />}
+        {aba === 'relatorios' && <Relatorios key={mesAberto || 'padrao'} mesInicial={mesAberto} />}
         {aba === 'receber' && <Receber />}
         {aba === 'lixeira' && <Lixeira />}
         {aba === 'historico' && <Historico />}
