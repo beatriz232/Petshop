@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { brl, hoje, fmtData, nomeDiaSemana, somarDias, arred } from '../utils'
+import { brl, hoje, fmtData, nomeDiaSemana, somarDias, somarReais } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
@@ -125,7 +125,7 @@ export default function BanhoTosa() {
   }
 
   const ativos = lista.filter((a) => a.status !== 'Cancelado')
-  const totalLista = arred(ativos.reduce((s, a) => s + Number(a.total), 0))
+  const totalLista = somarReais(ativos, (a) => a.total)
 
   function cartao(a) {
     const tel = a.clientes?.telefone

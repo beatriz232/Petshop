@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import AnimalForm from '../components/AnimalForm'
 import {
-  FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, novoId,
+  FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerCentavos, emCentavos, reais, novoId,
 } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
@@ -77,7 +77,8 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   // só recarrega os dados da tela; o formulário de pagamento continua como está
   useAtualizacao(['clientes', 'animais', 'vendas', 'itens_venda', 'pagamentos', 'agendamentos'], carregar)
 
-  const saldo = arred(cliente?.saldo)
+  const saldoCent = emCentavos(cliente?.saldo)
+  const saldo = reais(saldoCent)
   const ordenar = (a, b) => b.data.localeCompare(a.data) || b.created_at.localeCompare(a.created_at)
   const ultimoPag = [...pagamentos].sort(ordenar)[0]
 
@@ -87,15 +88,16 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
     ...pagamentos.map((p) => ({ tipo: 'pagamento', ...p })),
   ].sort(ordenar)
 
-  async function registrar(valorNum) {
+  // valorCent: valor em centavos
+  async function registrar(valorCent) {
     setErro('')
     setSucesso('')
-    if (!isFinite(valorNum) || valorNum <= 0) return setErro('Informe um valor válido.')
+    if (!isFinite(valorCent) || valorCent <= 0) return setErro('Informe um valor válido.')
     if (!dataPag) return setErro('Informe a data do pagamento.')
-    if (valorNum > saldo + 0.004 &&
-        !confirm(`O valor (${brl(valorNum)}) é maior que o saldo devedor (${brl(saldo)}). Registrar mesmo assim?`)) return
+    if (valorCent > saldoCent &&
+        !confirm(`O valor (${brl(reais(valorCent))}) é maior que o saldo devedor (${brl(saldo)}). Registrar mesmo assim?`)) return
 
-    const linha = { id: idPag, cliente_id: clienteId, data: dataPag, valor: arred(valorNum), forma_pagamento: forma }
+    const linha = { id: idPag, cliente_id: clienteId, data: dataPag, valor: reais(valorCent), forma_pagamento: forma }
     setSalvando(true)
     const r = await gravar({
       chave: `pagamento:${idPag}`,
@@ -117,9 +119,9 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   }
 
   function quitarTudo() {
-    if (saldo <= 0) return
+    if (saldoCent <= 0) return
     if (!confirm(`Quitar tudo: registrar pagamento de ${brl(saldo)} em ${forma} na data ${fmtData(dataPag)}?`)) return
-    registrar(saldo)
+    registrar(saldoCent)
   }
 
   async function excluirPagamento(p) {
@@ -224,7 +226,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
 
           <div className="cartao">
             <h3>Registrar pagamento</h3>
-            <form onSubmit={(e) => { e.preventDefault(); registrar(lerNumero(valor)) }} noValidate>
+            <form onSubmit={(e) => { e.preventDefault(); registrar(lerCentavos(valor)) }} noValidate>
               <label>
                 Valor recebido
                 <input inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />

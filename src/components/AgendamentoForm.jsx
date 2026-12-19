@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
-import { brl, hoje, fmtData, lerNumero, arred, novoId } from '../utils'
+import { brl, hoje, fmtData, lerCentavos, emCentavos, reais, novoId } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
-import { SERVICOS, CHAVE_TAXA, valorSugerido, fmtHorario, textoServicos } from '../banhotosa'
+import { SERVICOS, CHAVE_TAXA, valorSugeridoCentavos, fmtHorario, textoServicos } from '../banhotosa'
 import ClienteForm from './ClienteForm'
 import AnimalForm from './AnimalForm'
 
-const numParaCampo = (n) => arred(n).toFixed(2).replace('.', ',')
+// centavos -> texto do campo (ex.: 12,50)
+const campoDeCentavos = (c) => (c / 100).toFixed(2).replace('.', ',')
 
 // Novo agendamento ou edição de um existente (tela cheia, com "Voltar").
 export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onCancelar }) {
@@ -27,10 +28,10 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const [animalId, setAnimalId] = useState(agendamento?.animal_id || '')
   const [servicos, setServicos] = useState(agendamento?.servicos || [])
   const [servicoOutro, setServicoOutro] = useState(agendamento?.servico_outro || '')
-  const [valor, setValor] = useState(editando ? numParaCampo(agendamento.valor) : '')
+  const [valor, setValor] = useState(editando ? campoDeCentavos(emCentavos(agendamento.valor)) : '')
   const [valorManual, setValorManual] = useState(editando)
   const [busca_entrega, setBuscaEntrega] = useState(agendamento?.busca_entrega || false)
-  const [taxa, setTaxa] = useState(editando && agendamento.busca_entrega ? numParaCampo(agendamento.taxa_busca) : '')
+  const [taxa, setTaxa] = useState(editando && agendamento.busca_entrega ? campoDeCentavos(emCentavos(agendamento.taxa_busca)) : '')
   const [taxaManual, setTaxaManual] = useState(editando && agendamento.busca_entrega)
   const [observacoes, setObservacoes] = useState(agendamento?.observacoes || '')
 
@@ -72,12 +73,12 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const animal = animais.find((a) => a.id === animalId)
 
   // preço automático (até a pessoa digitar um valor diferente)
-  const sugerido = valorSugerido(precos, servicos, animal?.porte)
+  const sugerido = valorSugeridoCentavos(precos, servicos, animal?.porte) // centavos
   useEffect(() => {
-    if (!valorManual) setValor(sugerido ? numParaCampo(sugerido) : '')
+    if (!valorManual) setValor(sugerido ? campoDeCentavos(sugerido) : '')
   }, [sugerido, valorManual])
   useEffect(() => {
-    if (busca_entrega && !taxaManual) setTaxa(precos[CHAVE_TAXA] ? numParaCampo(precos[CHAVE_TAXA]) : '')
+    if (busca_entrega && !taxaManual) setTaxa(precos[CHAVE_TAXA] ? campoDeCentavos(emCentavos(precos[CHAVE_TAXA])) : '')
   }, [busca_entrega, taxaManual, precos])
 
   // aviso de horário repetido (não bloqueia)
@@ -123,9 +124,10 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
     setServicos((lista) => (lista.includes(s) ? lista.filter((x) => x !== s) : [...lista, s]))
   }
 
-  const valorNum = lerNumero(valor)
-  const taxaNum = busca_entrega ? lerNumero(taxa) : 0
-  const total = arred((isFinite(valorNum) ? valorNum : 0) + (isFinite(taxaNum) ? taxaNum : 0))
+  // em centavos, igual ao banco
+  const valorCent = lerCentavos(valor)
+  const taxaCent = busca_entrega ? lerCentavos(taxa) : 0
+  const total = reais((isFinite(valorCent) ? valorCent : 0) + (isFinite(taxaCent) ? taxaCent : 0))
 
   async function salvar(e) {
     e.preventDefault()
@@ -136,8 +138,8 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
     if (!cliente) return setErro('Escolha o cliente.')
     if (!animalId) return setErro('Escolha o animal.')
     if (servicos.length === 0) return setErro('Marque pelo menos um serviço.')
-    if (!isFinite(valorNum) || valorNum < 0) return setErro('Informe um valor válido.')
-    if (busca_entrega && (!isFinite(taxaNum) || taxaNum < 0)) return setErro('Informe uma taxa de busca e entrega válida (ou 0).')
+    if (!isFinite(valorCent) || valorCent < 0) return setErro('Informe um valor válido.')
+    if (busca_entrega && (!isFinite(taxaCent) || taxaCent < 0)) return setErro('Informe uma taxa de busca e entrega válida (ou 0).')
 
     const dados = {
       data,
@@ -146,9 +148,9 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
       animal_id: animalId,
       servicos: SERVICOS.filter((s) => servicos.includes(s)),
       servico_outro: servicos.includes('Outro') ? servicoOutro.trim() || null : null,
-      valor: arred(valorNum),
+      valor: reais(valorCent),
       busca_entrega,
-      taxa_busca: busca_entrega ? arred(taxaNum) : 0,
+      taxa_busca: busca_entrega ? reais(taxaCent) : 0,
       observacoes: observacoes.trim() || null,
     }
 
@@ -278,8 +280,8 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
         </label>
         {animal && sugerido > 0 && (
           <p className="sub dica-valor">
-            Preço padrão para porte {animal.porte}: {brl(sugerido)}
-            {valorManual && Math.abs(arred(valorNum) - sugerido) > 0.004 && (
+            Preço padrão para porte {animal.porte}: {brl(reais(sugerido))}
+            {valorManual && valorCent !== sugerido && (
               <> · <button type="button" className="link" onClick={() => setValorManual(false)}>usar o padrão</button></>
             )}
           </p>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
-  lerNumero, arred, novoId, agora,
+  lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, agora,
 } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
@@ -17,6 +17,13 @@ const entregaVazia = () => ({
   telefone: '', endereco: '', bairro: '', ponto_referencia: '',
   taxa: '', horario_desejado: '', observacoes: '', troco_para: '',
 })
+
+// " · levar R$ X de troco" (entrega em dinheiro), com o total confirmado pelo banco
+function textoTroco(v) {
+  const troco = entregaDe(v)?.troco_para
+  if (!troco) return ''
+  return ` · levar ${brl(reais(emCentavos(troco) - emCentavos(v.total)))} de troco`
+}
 
 const itemVazio = () => ({ chave: novoId(), produto: '', quantidade: '1', unidade: 'un', preco: '' })
 const numParaCampo = (n) => String(n).replace('.', ',')
@@ -144,15 +151,17 @@ export default function Vendas() {
     })
   }
 
+  // Tudo em CENTAVOS (inteiros), calculado igual ao banco:
+  // cada subtotal = round(quantidade × preço, 2), e o total é a soma deles.
   const subtotalDe = (it) => {
-    const q = lerNumero(it.quantidade)
-    const p = lerNumero(it.preco)
-    return isFinite(q) && isFinite(p) ? arred(q * p) : 0
+    const q = lerEscala(it.quantidade, 3) // milésimos
+    const p = lerCentavos(it.preco)
+    return isFinite(q) && isFinite(p) && q >= 0 && p >= 0 ? subtotalCentavos(q, p) : 0
   }
-  const totalItens = arred(itens.reduce((s, it) => s + subtotalDe(it), 0))
-  const taxaNum = comEntrega && ent.taxa.trim() ? lerNumero(ent.taxa) : 0
-  const totalForm = arred(totalItens + (isFinite(taxaNum) ? taxaNum : 0))
-  const trocoNum = comEntrega && forma === 'Dinheiro' && ent.troco_para.trim() ? lerNumero(ent.troco_para) : null
+  const totalItens = itens.reduce((s, it) => s + subtotalDe(it), 0)
+  const taxaCent = comEntrega && ent.taxa.trim() ? lerCentavos(ent.taxa) : 0
+  const totalForm = totalItens + (isFinite(taxaCent) && taxaCent > 0 ? taxaCent : 0)
+  const trocoCent = comEntrega && forma === 'Dinheiro' && ent.troco_para.trim() ? lerCentavos(ent.troco_para) : null
 
   // ---- entrega: preenche com os dados do cadastro do cliente ----
   const clienteSel = mapaClientes.get(clienteNome.trim().toLowerCase()) || null
@@ -193,21 +202,21 @@ export default function Vendas() {
 
     const payload = []
     for (const [n, it] of preenchidos.entries()) {
-      const q = lerNumero(it.quantidade)
-      const p = lerNumero(it.preco)
+      const q = lerEscala(it.quantidade, 3) // milésimos
+      const p = lerCentavos(it.preco)
       const rotulo = `Item ${n + 1}`
       if (!it.produto.trim()) return setErro(`${rotulo}: digite o nome do produto.`)
       if (!isFinite(q) || q <= 0) return setErro(`${rotulo}: quantidade inválida.`)
-      if (it.unidade === 'un' && !Number.isInteger(q))
+      if (it.unidade === 'un' && q % 1000 !== 0)
         return setErro(`${rotulo}: em "un" a quantidade deve ser um número inteiro. Para fração use "kg".`)
       if (!isFinite(p) || p < 0) return setErro(`${rotulo}: preço inválido.`)
       // usa a grafia já usada antes, para não criar "ração" e "Ração"
       const existente = mapaProdutos.get(it.produto.trim().toLowerCase())
       payload.push({
         produto: existente ? existente.produto : it.produto.trim(),
-        quantidade: it.unidade === 'kg' ? Math.round(q * 1000) / 1000 : q,
+        quantidade: q / 1000,
         unidade: it.unidade,
-        preco: arred(p),
+        preco: reais(p),
       })
     }
 
@@ -219,10 +228,10 @@ export default function Vendas() {
     if (comEntrega) {
       if (!nome) return setErro('Entrega: informe o cliente.')
       if (!ent.endereco.trim()) return setErro('Entrega: informe o endereço.')
-      if (!isFinite(taxaNum) || taxaNum < 0) return setErro('Entrega: taxa inválida (deixe em branco se não cobrar).')
-      if (trocoNum !== null) {
-        if (!isFinite(trocoNum) || trocoNum <= 0) return setErro('Troco: valor inválido.')
-        if (trocoNum < totalForm) return setErro(`Troco: o valor (${brl(trocoNum)}) é menor que o total (${brl(totalForm)}).`)
+      if (!isFinite(taxaCent) || taxaCent < 0) return setErro('Entrega: taxa inválida (deixe em branco se não cobrar).')
+      if (trocoCent !== null) {
+        if (!isFinite(trocoCent) || trocoCent <= 0) return setErro('Troco: valor inválido.')
+        if (trocoCent < totalForm) return setErro(`Troco: o valor (${brl(reais(trocoCent))}) é menor que o total (${brl(reais(totalForm))}).`)
       }
     }
 
@@ -241,30 +250,36 @@ export default function Vendas() {
           ...base,
           p_entrega: {
             ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, ent[k].trim()])),
-            taxa: arred(taxaNum),
+            taxa: reais(taxaCent),
             horario_desejado: ent.horario_desejado.trim(),
             observacoes: ent.observacoes.trim(),
-            troco_para: trocoNum !== null ? arred(trocoNum) : null,
+            troco_para: trocoCent !== null ? reais(trocoCent) : null,
             // cliente novo: sempre grava o endereço no cadastro
             atualizar_cadastro: !cliente || (difereDoCadastro && atualizarCadastro),
           },
         }
       : base
-    const total = totalForm
     const taxaTxt = ent.taxa.trim()
     const entrega = comEntrega
+    const id = idVenda
 
     setSalvando(true)
     const r = await gravar({
-      chave: `venda:${idVenda}`,
+      chave: `venda:${id}`,
       tela: 'Vendas',
       acao: 'salvar venda',
-      executar: () => supabase.rpc(rpc, args),
-      aviso: `✓ Venda de ${brl(total)} salva${entrega ? ' · entrega criada' : ''}`,
-      aoConcluir: () => {
+      // grava e depois lê a venda: o aviso e o troco usam o total CONFIRMADO pelo banco
+      executar: async () => {
+        const gravada = await supabase.rpc(rpc, args)
+        if (gravada.error) return gravada
+        return supabase.from('vendas').select('id, total, entregas(troco_para)').eq('id', id).single()
+      },
+      aviso: (v) => `✓ Venda de ${brl(v.total)} salva${entrega ? ' · entrega criada' : ''}${textoTroco(v)}`,
+      aoConcluir: (v) => {
         setErro('')
         setSucesso(
-          `✓ Venda de ${brl(total)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
+          `✓ Venda de ${brl(v.total)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
+          textoTroco(v) +
           (nome && !cliente ? ' Cliente novo cadastrado.' : '') +
           (entrega ? ' 🚚 Entrega criada (veja na aba Entregas).' : '')
         )
@@ -300,10 +315,10 @@ export default function Vendas() {
     if (!r.ok) alert(r.mensagem)
   }
 
-  const totalDia = arred(vendas.reduce((s, v) => s + Number(v.total), 0))
+  const totalDia = somarReais(vendas, (v) => v.total)
   const porForma = FORMAS.map((f) => {
     const doTipo = vendas.filter((v) => v.forma_pagamento === f)
-    return { forma: f, qtd: doTipo.length, total: arred(doTipo.reduce((s, v) => s + Number(v.total), 0)) }
+    return { forma: f, qtd: doTipo.length, total: somarReais(doTipo, (v) => v.total) }
   })
   const clienteNovo = clienteNome.trim() && !mapaClientes.get(clienteNome.trim().toLowerCase())
 
@@ -375,7 +390,7 @@ export default function Vendas() {
                     />
                   </label>
                 </div>
-                <div className="item-subtotal">Subtotal: <strong>{brl(subtotalDe(it))}</strong></div>
+                <div className="item-subtotal">Subtotal: <strong>{brl(reais(subtotalDe(it)))}</strong></div>
               </div>
             ))}
           </div>
@@ -457,8 +472,8 @@ export default function Vendas() {
                 <label>
                   Troco para quanto? <span className="sub">(opcional)</span>
                   <input inputMode="decimal" placeholder="Ex.: 100,00" value={ent.troco_para} onChange={(e) => alterarEnt('troco_para', e.target.value)} />
-                  {trocoNum !== null && isFinite(trocoNum) && trocoNum >= totalForm && (
-                    <small className="sub">Levar {brl(trocoNum - totalForm)} de troco.</small>
+                  {trocoCent !== null && isFinite(trocoCent) && trocoCent >= totalForm && (
+                    <small className="sub">Levar {brl(reais(trocoCent - totalForm))} de troco.</small>
                   )}
                 </label>
               )}
@@ -477,9 +492,9 @@ export default function Vendas() {
           <div className="total-form">
             <span>
               Total da venda
-              {comEntrega && taxaNum > 0 && <small className="sub bloco">itens {brl(totalItens)} + entrega {brl(taxaNum)}</small>}
+              {comEntrega && taxaCent > 0 && <small className="sub bloco">itens {brl(reais(totalItens))} + entrega {brl(reais(taxaCent))}</small>}
             </span>
-            <strong>{brl(totalForm)}</strong>
+            <strong>{brl(reais(totalForm))}</strong>
           </div>
 
           {erro && <p className="erro" role="alert">{erro}</p>}

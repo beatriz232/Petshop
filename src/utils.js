@@ -60,16 +60,50 @@ export function nomeMes(mes) {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-// Aceita "12,50" ou "12.50"
-export function lerNumero(txt) {
-  if (typeof txt === 'number') return txt
+export const arred = (v) => Math.round((Number(v) || 0) * 100) / 100
+
+// ---------------------------------------------------------------------------
+// DINHEIRO EM CENTAVOS (inteiros), para a tela calcular exatamente como o banco.
+// Números decimais do JavaScript erram no meio centavo (0,5 × 2,01 = 1,00499…),
+// então o que o usuário digita é lido como texto direto para inteiro.
+// ---------------------------------------------------------------------------
+
+// Lê um número digitado como inteiro na escala pedida (casas=2 → centavos,
+// casas=3 → milésimos), arredondando "meio para cima" como o round() do banco.
+// Aceita "12,50", "12.50", "1.234,56". NaN se não for um número.
+export function lerEscala(txt, casas) {
   const s = String(txt ?? '').trim().replace(/\s/g, '')
   if (!s) return NaN
   const normal = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s
-  return Number(normal)
+  const m = /^(-?)(\d*)(?:\.(\d*))?$/.exec(normal)
+  if (!m || (!m[2] && !m[3])) return NaN
+  const [, sinal, inteiro, frac = ''] = m
+  const digitos = (frac + '0'.repeat(casas + 1)).slice(0, casas + 1)
+  let n = Number(inteiro || '0') * 10 ** casas + Number(digitos.slice(0, casas) || '0')
+  if (Number(digitos[casas]) >= 5) n += 1
+  return sinal ? -n : n
 }
 
-export const arred = (v) => Math.round((Number(v) || 0) * 100) / 100
+// "12,50" → 1250
+export const lerCentavos = (txt) => lerEscala(txt, 2)
+
+// Valor que veio do banco (ex.: 25.9 ou "25.90") → 2590. Exato: o banco guarda 2 casas.
+export const emCentavos = (v) => Math.round((Number(v) || 0) * 100)
+
+// 1250 → 12.5 (para gravar no banco ou mostrar com brl)
+export const reais = (centavos) => centavos / 100
+
+// Subtotal igual ao do banco: round(quantidade × preço, 2).
+// quantidade em milésimos (0,5 kg = 500), preço em centavos.
+export function subtotalCentavos(milesimos, centavos) {
+  const p = milesimos * centavos // em 1/100.000 de real (inteiro exato)
+  const q = Math.floor(p / 1000)
+  return p - q * 1000 >= 500 ? q + 1 : q
+}
+
+// Soma valores do banco em centavos e devolve em reais (sem erro de arredondamento)
+export const somarReais = (lista, valorDe = (x) => x) =>
+  reais(lista.reduce((s, x) => s + emCentavos(valorDe(x)), 0))
 
 export function mensagemErro(e) {
   const msg = e?.message || String(e)

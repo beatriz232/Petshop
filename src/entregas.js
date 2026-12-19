@@ -1,4 +1,4 @@
-import { brl, fmtQtd, fmtHora, arred } from './utils'
+import { brl, fmtQtd, fmtHora, emCentavos, reais } from './utils'
 
 export const STATUS_ENTREGA = ['Pendente', 'Saiu para entrega', 'Entregue', 'Cancelada']
 
@@ -24,7 +24,7 @@ export function mensagemSaiu(nomeCliente) {
 // Quanto levar de troco (ou null)
 export function trocoDe(e, total) {
   if (!e?.troco_para) return null
-  return arred(Number(e.troco_para) - Number(total))
+  return reais(emCentavos(e.troco_para) - emCentavos(total))
 }
 
 export function classeStatusEntrega(status) {

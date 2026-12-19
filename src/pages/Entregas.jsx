@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias, arred } from '../utils'
+import { brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias, somarReais } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
@@ -77,7 +77,7 @@ export default function Entregas() {
 
   const ativas = lista.filter((e) => e.status !== 'Cancelada')
   const contagem = Object.fromEntries(STATUS_ENTREGA.map((s) => [s, lista.filter((e) => e.status === s).length]))
-  const totalAtivas = arred(ativas.reduce((s, e) => s + Number(e.vendas.total), 0))
+  const totalAtivas = somarReais(ativas, (e) => e.vendas.total)
 
   function cartao(e) {
     const v = e.vendas

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import ClienteDetalhe from './ClienteDetalhe'
-import { brl, fmtData, arred } from '../utils'
+import { brl, fmtData, somarReais } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 
@@ -33,7 +33,7 @@ export default function Receber() {
   useAtualizacao(['clientes', 'vendas', 'pagamentos', 'agendamentos'], () => carregar(true))
 
   const devendo = clientes.filter((c) => Number(c.saldo) > 0.004)
-  const totalReceber = arred(devendo.reduce((s, c) => s + Number(c.saldo), 0))
+  const totalReceber = somarReais(devendo, (c) => c.saldo)
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase()

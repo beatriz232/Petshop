@@ -1,4 +1,4 @@
-import { FORMAS, fmtHora, arred } from './utils'
+import { FORMAS, fmtHora, somarReais } from './utils'
 import { entregaDe } from './entregas'
 
 // Planilhas simples (.xlsx) que abrem no Google Planilhas (e no Excel).
@@ -40,7 +40,7 @@ export function linhasVendas(vendas) {
 
 // Totais (geral e por forma de pagamento), para colocar no fim do resumo
 export function linhasTotais(vendas) {
-  const soma = (l) => arred(l.reduce((s, v) => s + Number(v.total), 0))
+  const soma = (l) => somarReais(l, (v) => v.total)
   return [
     [],
     [negrito('Resumo')],

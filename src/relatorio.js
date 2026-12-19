@@ -1,4 +1,4 @@
-import { FORMAS, hoje, somarDias, limitesMes, arred } from './utils'
+import { FORMAS, hoje, somarDias, limitesMes, arred, somarReais } from './utils'
 import { entregaDe } from './entregas'
 import { SERVICOS } from './banhotosa'
 
@@ -57,7 +57,8 @@ export function diasDoPeriodo(de, ate) {
   return dias
 }
 
-const soma = (lista, fn) => arred(lista.reduce((s, x) => s + (Number(fn(x)) || 0), 0))
+// soma em centavos (inteiros): sem erro de arredondamento
+const soma = (lista, fn) => somarReais(lista, fn)
 export const taxaDaVenda = (v) => Number(entregaDe(v)?.taxa) || 0
 
 // Banho e tosa que conta no faturamento do período: com pagamento

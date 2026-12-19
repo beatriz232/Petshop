@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
-import { PORTES, lerNumero, arred } from '../utils'
+import { PORTES, lerCentavos, emCentavos, reais } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, chavePreco } from '../banhotosa'
 
-const numParaCampo = (n) => (n === undefined || n === null ? '' : arred(n).toFixed(2).replace('.', ','))
+const numParaCampo = (n) => (n === undefined || n === null ? '' : (emCentavos(n) / 100).toFixed(2).replace('.', ','))
 
 // Valores padrão por serviço e porte (preenchem o agendamento automaticamente)
 export default function PrecosBanhoTosa() {
@@ -41,12 +41,12 @@ export default function PrecosBanhoTosa() {
     const linhas = []
     for (const [chave, txt] of Object.entries(campos)) {
       if (!String(txt).trim()) { linhas.push({ chave, valor: 0 }); continue }
-      const n = lerNumero(txt)
+      const n = lerCentavos(txt)
       if (!isFinite(n) || n < 0) {
         const [s, p] = chave.split('|')
         return setErro(`Valor inválido em ${p ? `${s} (${p})` : 'Taxa de busca e entrega'}.`)
       }
-      linhas.push({ chave, valor: arred(n) })
+      linhas.push({ chave, valor: reais(n) })
     }
     if (linhas.length === 0) return
     setSalvando(true)

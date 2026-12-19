@@ -1,4 +1,4 @@
-import { fmtData, nomeDiaSemana } from './utils'
+import { fmtData, nomeDiaSemana, emCentavos } from './utils'
 
 export const SERVICOS = ['Banho', 'Tosa', 'Banho e Tosa', 'Tosa higiênica', 'Hidratação', 'Outro']
 export const STATUS = ['Agendado', 'Em atendimento', 'Pronto', 'Entregue', 'Cancelado']
@@ -22,10 +22,10 @@ export function textoServicos(a) {
     .join(', ')
 }
 
-// Soma os preços padrão dos serviços marcados para o porte do animal
-export function valorSugerido(precos, servicos, porte) {
+// Soma os preços padrão dos serviços marcados para o porte do animal (em centavos)
+export function valorSugeridoCentavos(precos, servicos, porte) {
   if (!porte) return 0
-  return servicos.reduce((s, sv) => s + (Number(precos[chavePreco(sv, porte)]) || 0), 0)
+  return servicos.reduce((s, sv) => s + emCentavos(precos[chavePreco(sv, porte)]), 0)
 }
 
 // Link do WhatsApp: https://wa.me/55<telefone>?text=...
