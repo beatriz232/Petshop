@@ -121,7 +121,7 @@ export function useAtualizacao(tabelas, recarregar) {
   useEffect(() => {
     let timer = null
     const ouvinte = {
-      tabelas: tabelas ? new Set(tabelas) : null,
+      tabelas: chave === '*' ? null : new Set(chave.split(',')),
       disparar: () => {
         clearTimeout(timer)
         timer = setTimeout(() => fnRef.current(), 400)

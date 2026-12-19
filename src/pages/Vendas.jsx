@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
@@ -76,7 +76,7 @@ export default function Vendas() {
   const pedido = useRef(0)
 
   // silencioso = atualização automática: não mostra "Carregando…"
-  async function carregarVendas(d = dia, silencioso = false) {
+  const carregarVendas = useCallback(async (d, silencioso = false) => {
     const meu = ++pedido.current
     if (!silencioso) setCarregando(true)
     setErroLista('')
@@ -91,10 +91,10 @@ export default function Vendas() {
     if (error) return setErroLista(falha(error, { tela: 'Vendas', acao: 'carregar vendas do dia', tipo: 'carregar' }))
     data.forEach((v) => v.itens_venda.sort((a, b) => a.created_at.localeCompare(b.created_at)))
     setVendas(data)
-  }
+  }, [])
 
   useEffect(() => { carregarCadastros() }, [])
-  useEffect(() => { carregarVendas(dia) }, [dia])
+  useEffect(() => { carregarVendas(dia) }, [dia, carregarVendas])
 
   // atualização automática (outro aparelho registrou/excluiu algo)
   useAtualizacao(['vendas', 'itens_venda', 'clientes', 'entregas'], () => carregarVendas(dia, true))

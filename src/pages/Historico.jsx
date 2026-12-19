@@ -107,7 +107,7 @@ export default function Historico() {
 
   const pedido = useRef(0)
 
-  async function carregar(silencioso = false) {
+  const carregar = useCallback(async (silencioso = false) => {
     if (!de || !ate) return
     if (de > ate) return setErro('A data inicial é depois da data final.')
     const meu = ++pedido.current
@@ -143,9 +143,9 @@ export default function Historico() {
       setErro(falha(e, { tela: 'Histórico', acao: `carregar ${visao}`, tipo: 'carregar' }))
     }
     setCarregando(false)
-  }
+  }, [visao, de, ate, clienteId])
 
-  useEffect(() => { carregar() }, [visao, de, ate, clienteId])
+  useEffect(() => { carregar() }, [carregar])
   // qualquer mudança gera um registro novo no histórico
   useAtualizacao(null, () => { if (visao === 'alteracoes') carregar(true) })
 

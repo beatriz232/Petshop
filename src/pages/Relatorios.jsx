@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { hoje, mesAtual, fmtData, fmtDataHora, nomeDiaSemana } from '../utils'
 import { falha } from '../erros'
@@ -37,7 +37,7 @@ export default function Relatorios({ mesInicial }) {
   const { de, ate } = intervaloDo(escolha.tipo, escolha)
   const invalido = !de || !ate || de > ate
 
-  async function carregar(silencioso = false) {
+  const carregar = useCallback(async (silencioso = false) => {
     if (invalido) return
     const meu = ++pedido.current
     if (!silencioso) setCarregando(true)
@@ -51,12 +51,12 @@ export default function Relatorios({ mesInicial }) {
       setErro(falha(e, { tela: 'Relatórios', acao: 'carregar relatório', tipo: 'carregar' }))
     }
     setCarregando(false)
-  }
+  }, [invalido, de, ate])
 
-  useEffect(() => { carregar() }, [de, ate])
+  useEffect(() => { carregar() }, [carregar])
   useAtualizacao(TABELAS_RELATORIO, () => carregar(true))
 
-  const r = useMemo(() => (dados && !invalido ? calcularResumo({ ...dados, de, ate }) : null), [dados, de, ate])
+  const r = useMemo(() => (dados && !invalido ? calcularResumo({ ...dados, de, ate }) : null), [dados, invalido, de, ate])
 
   // o lembrete do topo some para os meses inteiros cobertos pelo relatório
   function marcarBaixado() {

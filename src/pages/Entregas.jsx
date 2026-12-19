@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias, somarReais } from '../utils'
 import { falha } from '../erros'
@@ -36,7 +36,7 @@ export default function Entregas() {
   const diaDeHoje = useHoje() // acompanha a virada do dia
   const diaFiltro = filtro === 'hoje' ? diaDeHoje : dia
 
-  async function carregar(silencioso = false) {
+  const carregar = useCallback(async (silencioso = false) => {
     const meu = ++pedido.current
     if (!silencioso) setCarregando(true)
     setErro('')
@@ -48,9 +48,9 @@ export default function Entregas() {
     setCarregando(false)
     if (error) return setErro(falha(error, { tela: 'Entregas', acao: `carregar (${filtro})`, tipo: 'carregar' }))
     setLista(data.sort(ordenar))
-  }
+  }, [filtro, diaFiltro])
 
-  useEffect(() => { carregar() }, [filtro, diaFiltro])
+  useEffect(() => { carregar() }, [carregar])
   useAtualizacao(['entregas', 'vendas', 'itens_venda', 'clientes'], () => carregar(true))
 
   async function mudarStatus(e, status) {

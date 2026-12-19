@@ -32,7 +32,7 @@ export default function Receber() {
   useEffect(() => { carregar() }, [])
   useAtualizacao(['clientes', 'vendas', 'pagamentos', 'agendamentos'], () => carregar(true))
 
-  const devendo = clientes.filter((c) => Number(c.saldo) > 0.004)
+  const devendo = useMemo(() => clientes.filter((c) => Number(c.saldo) > 0.004), [clientes])
   const totalReceber = somarReais(devendo, (c) => c.saldo)
 
   const lista = useMemo(() => {
@@ -46,7 +46,7 @@ export default function Receber() {
           (digitos && (c.telefone || '').replace(/\D/g, '').includes(digitos))
         )
     return [...filtrada].sort((a, b) => Number(b.saldo) - Number(a.saldo) || a.nome.localeCompare(b.nome))
-  }, [clientes, busca, todos])
+  }, [clientes, devendo, busca, todos])
 
   if (aberto) {
     return (

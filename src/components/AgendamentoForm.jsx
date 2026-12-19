@@ -67,7 +67,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   useEffect(() => { carregarPrecos() }, [carregarPrecos])
 
   // animais do cliente escolhido
-  async function carregarAnimais(clienteId) {
+  const carregarAnimais = useCallback(async (clienteId) => {
     const { data: lista, error } = await supabase
       .from('animais')
       .select('id, nome, porte, raca, observacoes')
@@ -76,9 +76,9 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
       .order('nome')
     if (error) return setErro(falha(error, { tela: 'Banho e Tosa', acao: 'carregar animais', tipo: 'carregar' }))
     setAnimais(lista)
-    if (lista.length === 1 && !animalId) setAnimalId(lista[0].id)
-  }
-  useEffect(() => { if (cliente?.id) carregarAnimais(cliente.id); else setAnimais([]) }, [cliente?.id])
+    if (lista.length === 1) setAnimalId((atual) => atual || lista[0].id)
+  }, [])
+  useEffect(() => { if (cliente?.id) carregarAnimais(cliente.id); else setAnimais([]) }, [cliente?.id, carregarAnimais])
 
   const animal = animais.find((a) => a.id === animalId)
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { brl, hoje, fmtData, nomeDiaSemana, somarDias, somarReais } from '../utils'
 import { falha } from '../erros'
@@ -43,7 +43,7 @@ export default function BanhoTosa() {
   const semanaIni = inicioSemana(dia)
   const pedido = useRef(0)
 
-  async function carregar(silencioso = false) {
+  const carregar = useCallback(async (silencioso = false) => {
     if (visao === 'precos') return
     const meu = ++pedido.current
     if (!silencioso) setCarregando(true)
@@ -64,9 +64,9 @@ export default function BanhoTosa() {
     setErroNaoPagos(Boolean(np.error))
     if (r.error) return setErro(falha(r.error, { tela: 'Banho e Tosa', acao: `carregar ${visao}`, tipo: 'carregar' }))
     setLista(r.data.sort(ordenar))
-  }
+  }, [visao, dia, semanaIni])
 
-  useEffect(() => { carregar() }, [visao, dia, semanaIni])
+  useEffect(() => { carregar() }, [carregar])
   useAtualizacao(['agendamentos', 'clientes', 'animais'], () => carregar(true))
 
   // horários com mais de um agendamento (sem contar cancelados)

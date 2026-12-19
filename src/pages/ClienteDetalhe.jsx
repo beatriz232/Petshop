@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import AnimalForm from '../components/AnimalForm'
@@ -34,7 +34,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [salvando, setSalvando] = useState(false)
   useSeguirHoje(setDataPag) // a data do pagamento acompanha a virada do dia
 
-  async function carregar() {
+  const carregar = useCallback(async () => {
     setCarregando(true)
     setErroCarga('')
     const [c, d, a, v, p, ag] = await Promise.all([
@@ -73,9 +73,9 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
     setAtendimentos(ag.data)
     setVendas(v.data)
     setPagamentos(p.data)
-  }
+  }, [clienteId])
 
-  useEffect(() => { carregar() }, [clienteId])
+  useEffect(() => { carregar() }, [carregar])
   // só recarrega os dados da tela; o formulário de pagamento continua como está
   useAtualizacao(['clientes', 'animais', 'vendas', 'itens_venda', 'pagamentos', 'agendamentos'], carregar)
 
