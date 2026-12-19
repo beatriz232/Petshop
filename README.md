@@ -44,6 +44,10 @@ Os arquivos ficam na pasta **`sql/`** e são numerados na ordem em que devem ser
 | 4 | `04_tempo_real_lembrete.sql` | atualização automática e lembrete do relatório |
 | 5 | `05_banho_tosa.sql` | banho e tosa |
 | 6 | `06_entregas.sql` | entregas |
+| 7 | `07_usuarios_autorizados.sql` | lista de e-mails com acesso ao sistema |
+| 8 | `08_entrega_cancelada_sem_taxa.sql` | entrega cancelada não cobra a taxa |
+| 9 | `09_desfazer_estorno_banho_tosa.sql` | tira o bloqueio de cancelar atendimento pago |
+| 10 | `10_indice_data_pagamento.sql` | deixa mais rápida a busca de banhos e tosas pagos |
 | … | os próximos números | correções e melhorias (rode sempre em ordem) |
 
 Para cada arquivo, **na ordem**:
