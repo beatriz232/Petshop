@@ -35,7 +35,7 @@ export default function Mes({ mesInicial }) {
         buscarTudo(() =>
           supabase
             .from('vendas')
-            .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa)')
+            .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa, status)')
             .gte('data', inicio).lte('data', fim)
             .is('excluido_em', null)
             .order('data').order('created_at').order('id')

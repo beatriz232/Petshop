@@ -9,7 +9,7 @@ import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
 import { avisarPlanilhaBaixada } from '../avisos'
-import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
+import { entregaDe, classeStatusEntrega, trocoDe, taxaCobrada } from '../entregas'
 import { useSeguirHoje } from '../hoje'
 import EscolherCliente from '../components/EscolherCliente'
 
@@ -110,7 +110,7 @@ export default function Vendas() {
     setBaixandoResumo(true)
     const { data, error } = await supabase
       .from('vendas')
-      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa)')
+      .select('id, data, forma_pagamento, total, created_at, clientes(nome), itens_venda(produto, quantidade, unidade, preco_unitario, subtotal, created_at), entregas(taxa, status)')
       .eq('data', d)
       .is('excluido_em', null)
       .order('created_at')
@@ -549,7 +549,11 @@ export default function Vendas() {
                   {v.clientes?.nome && <div className="cliente">👤 {v.clientes.nome}</div>}
                   {entregaDe(v) && (
                     <div className="cliente">
-                      🚚 Entrega{Number(entregaDe(v).taxa) > 0 && <> · taxa {brl(entregaDe(v).taxa)}</>}
+                      🚚 Entrega{Number(entregaDe(v).taxa) > 0 && (
+                        taxaCobrada(entregaDe(v)) > 0
+                          ? <> · taxa {brl(entregaDe(v).taxa)}</>
+                          : <> · <s>taxa {brl(entregaDe(v).taxa)}</s> não cobrada</>
+                      )}
                       {trocoDe(entregaDe(v), v.total) !== null && <> · troco p/ {brl(entregaDe(v).troco_para)}</>}
                       {' '}<span className={`etiqueta ${classeStatusEntrega(entregaDe(v).status)}`}>{entregaDe(v).status}</span>
                     </div>

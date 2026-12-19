@@ -1,5 +1,5 @@
 import { FORMAS, hoje, somarDias, limitesMes, arred, somarReais } from './utils'
-import { entregaDe } from './entregas'
+import { entregaDe, taxaCobrada } from './entregas'
 import { SERVICOS } from './banhotosa'
 
 export const NOME_LOJA = 'Pet Shop'
@@ -59,7 +59,8 @@ export function diasDoPeriodo(de, ate) {
 
 // soma em centavos (inteiros): sem erro de arredondamento
 const soma = (lista, fn) => somarReais(lista, fn)
-export const taxaDaVenda = (v) => Number(entregaDe(v)?.taxa) || 0
+// taxa de entrega que está no total da venda (entrega cancelada não cobra)
+export const taxaDaVenda = (v) => taxaCobrada(entregaDe(v))
 
 // Banho e tosa que conta no faturamento do período: com pagamento
 // registrado (dinheiro, pix, cartão ou a prazo) dentro do período.

@@ -224,7 +224,7 @@ export async function gerarExcel(dados, r) {
       referencia: e.ponto_referencia || '',
       itens: v.itens_venda.map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join('; '),
       total: Number(v.total),
-      taxa: Number(e.taxa),
+      taxa: taxaDaVenda(v), // 0 se a entrega foi cancelada
       pagamento: v.forma_pagamento,
       troco: e.troco_para ? Number(e.troco_para) : null,
       status: e.status,

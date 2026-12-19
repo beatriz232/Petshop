@@ -9,7 +9,7 @@ import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { textoServicos } from '../banhotosa'
-import { entregaDe } from '../entregas'
+import { entregaDe, taxaCobrada } from '../entregas'
 import { useSeguirHoje } from '../hoje'
 
 export default function ClienteDetalhe({ clienteId, onVoltar }) {
@@ -48,7 +48,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         .order('nome'),
       supabase
         .from('vendas')
-        .select('id, data, forma_pagamento, total, created_at, itens_venda(id, produto, quantidade, unidade, subtotal, created_at), entregas(taxa)')
+        .select('id, data, forma_pagamento, total, created_at, itens_venda(id, produto, quantidade, unidade, subtotal, created_at), entregas(taxa, status)')
         .eq('cliente_id', clienteId)
         .is('excluido_em', null),
       supabase
@@ -272,7 +272,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                         {[...h.itens_venda]
                           .sort((a, b) => a.created_at.localeCompare(b.created_at))
                           .map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join(' · ')}
-                        {entregaDe(h) && ` · 🚚 entrega${Number(entregaDe(h).taxa) > 0 ? ` ${brl(entregaDe(h).taxa)}` : ''}`}
+                        {entregaDe(h) && ` · 🚚 entrega${taxaCobrada(entregaDe(h)) > 0 ? ` ${brl(entregaDe(h).taxa)}` : entregaDe(h).status === 'Cancelada' ? ' cancelada' : ''}`}
                       </small>
                     </li>
                   ) : h.tipo === 'banho' ? (

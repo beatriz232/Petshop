@@ -56,7 +56,9 @@ export default function Entregas() {
   async function mudarStatus(e, status) {
     if (status === e.status) return
     if (status === 'Cancelada' && !confirm(
-      `Cancelar a entrega de ${e.clientes?.nome}?\n\nIsso cancela só a ENTREGA. Se a venda também não aconteceu, exclua a venda na aba Vendas.`
+      `Cancelar a entrega de ${e.clientes?.nome}?\n\n` +
+      (Number(e.taxa) > 0 ? `A taxa de entrega (${brl(e.taxa)}) sai do total da venda.\n\n` : '') +
+      'Isso cancela só a ENTREGA. Se a venda também não aconteceu, exclua a venda na aba Vendas.'
     )) return
     setMudando(e.id)
     await gravar({
@@ -103,7 +105,9 @@ export default function Entregas() {
           {itens.map((i) => (
             <li key={i.id}><span>{fmtQtd(i.quantidade, i.unidade)} {i.produto}</span><span>{brl(i.subtotal)}</span></li>
           ))}
-          {Number(e.taxa) > 0 && <li><span>🚚 Taxa de entrega</span><span>{brl(e.taxa)}</span></li>}
+          {Number(e.taxa) > 0 && (e.status === 'Cancelada'
+            ? <li><span>🚚 Taxa de entrega <small className="sub">(não cobrada: entrega cancelada)</small></span><span><s>{brl(e.taxa)}</s></span></li>
+            : <li><span>🚚 Taxa de entrega</span><span>{brl(e.taxa)}</span></li>)}
         </ul>
 
         <div className="ag-valor">

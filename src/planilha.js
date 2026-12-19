@@ -1,5 +1,5 @@
 import { FORMAS, fmtHora, somarReais } from './utils'
-import { entregaDe } from './entregas'
+import { entregaDe, taxaCobrada } from './entregas'
 
 // Planilhas simples (.xlsx) que abrem no Google Planilhas (e no Excel).
 // Cada célula pode ser texto, número ou um destes marcadores:
@@ -30,7 +30,7 @@ export function linhasVendas(vendas) {
       ])
     })
     // taxa de entrega numa linha própria (assim a soma bate com o total)
-    const taxa = Number(entregaDe(v)?.taxa) || 0
+    const taxa = taxaCobrada(entregaDe(v)) // entrega cancelada não cobra
     if (taxa > 0) {
       linhas.push([data(v.data), fmtHora(v.created_at), 'Taxa de entrega', 1, 'un', moeda(taxa), moeda(taxa), v.forma_pagamento, v.clientes?.nome || ''])
     }

@@ -6,6 +6,9 @@ export const STATUS_ENTREGA = ['Pendente', 'Saiu para entrega', 'Entregue', 'Can
 export const entregaDe = (venda) =>
   (Array.isArray(venda?.entregas) ? venda.entregas[0] : venda?.entregas) || null
 
+// Taxa que é cobrada: entrega cancelada não cobra a taxa (sql/08_...)
+export const taxaCobrada = (e) => (e && e.status !== 'Cancelada' ? Number(e.taxa) || 0 : 0)
+
 export function enderecoCompleto(e) {
   return [e.endereco, e.bairro].filter(Boolean).join(' — ')
 }
