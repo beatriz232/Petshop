@@ -6,6 +6,9 @@ import { mensagemErro } from '../utils'
 export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   const [nome, setNome] = useState(cliente?.nome || '')
   const [telefone, setTelefone] = useState(cliente?.telefone || '')
+  const [endereco, setEndereco] = useState(cliente?.endereco || '')
+  const [bairro, setBairro] = useState(cliente?.bairro || '')
+  const [referencia, setReferencia] = useState(cliente?.ponto_referencia || '')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
@@ -14,7 +17,13 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
     if (!nome.trim()) return setErro('Informe o nome.')
     setSalvando(true)
     setErro('')
-    const dados = { nome: nome.trim(), telefone: telefone.trim() || null }
+    const dados = {
+      nome: nome.trim(),
+      telefone: telefone.trim() || null,
+      endereco: endereco.trim() || null,
+      bairro: bairro.trim() || null,
+      ponto_referencia: referencia.trim() || null,
+    }
     const q = cliente?.id
       ? supabase.from('clientes').update(dados).eq('id', cliente.id)
       : supabase.from('clientes').insert(dados)
@@ -34,7 +43,19 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
         </label>
         <label>
           Telefone
-          <input value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(00) 00000-0000" />
+          <input value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(00) 00000-0000" inputMode="tel" />
+        </label>
+        <label>
+          Endereço
+          <input value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, complemento" />
+        </label>
+        <label>
+          Bairro
+          <input value={bairro} onChange={(e) => setBairro(e.target.value)} />
+        </label>
+        <label>
+          Ponto de referência
+          <input value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Ex.: perto da padaria" />
         </label>
         {erro && <p className="erro">{erro}</p>}
         <div className="acoes">

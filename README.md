@@ -39,6 +39,8 @@ Não tem controle de estoque nem cadastro de produtos: você digita o nome do pr
 
 > Se precisar, pode rodar esse arquivo de novo: ele não apaga nada.
 
+> **Atualizações:** depois do `supabase.sql`, rode também, em ordem, os arquivos da pasta **`sql/`** (`etapa1-...`, `etapa2-...` etc.). Eles só adicionam campos e tabelas novas, sem apagar nada.
+
 ## Passo 3 — Criar o usuário do dono da loja
 
 O sistema só funciona com login. Você cria o usuário pelo painel do Supabase:

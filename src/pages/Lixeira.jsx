@@ -5,6 +5,7 @@ import { brl, fmtData, fmtDataHora, fmtQtd, mensagemErro } from '../utils'
 export default function Lixeira() {
   const [vendas, setVendas] = useState([])
   const [pagamentos, setPagamentos] = useState([])
+  const [animais, setAnimais] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -12,7 +13,7 @@ export default function Lixeira() {
     setCarregando(true)
     setErro('')
     try {
-      const [v, p] = await Promise.all([
+      const [v, p, a] = await Promise.all([
         buscarTudo(() =>
           supabase
             .from('vendas')
@@ -27,9 +28,17 @@ export default function Lixeira() {
             .not('excluido_em', 'is', null)
             .order('excluido_em', { ascending: false }).order('id')
         ),
+        buscarTudo(() =>
+          supabase
+            .from('animais')
+            .select('id, nome, porte, excluido_em, clientes(nome)')
+            .not('excluido_em', 'is', null)
+            .order('excluido_em', { ascending: false }).order('id')
+        ),
       ])
       setVendas(v)
       setPagamentos(p)
+      setAnimais(a)
     } catch (e) {
       setErro(mensagemErro(e))
     }
@@ -50,7 +59,7 @@ export default function Lixeira() {
       <div className="cartao">
         <h2>Lixeira</h2>
         <p className="sub">
-          Vendas e pagamentos excluídos ficam guardados aqui e não entram nos totais.
+          Vendas, pagamentos e animais excluídos ficam guardados aqui e não entram nos totais.
           Nada é apagado de verdade — você pode restaurar a qualquer momento.
         </p>
       </div>
@@ -105,6 +114,29 @@ export default function Lixeira() {
                     <div className="hist-rodape">
                       <small className="sub">Excluído em {fmtDataHora(p.excluido_em)}</small>
                       <button className="secundario" onClick={() => restaurar('pagamentos', p.id, `o pagamento de ${brl(p.valor)} de ${p.clientes?.nome}`)}>
+                        ↺ Restaurar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="cartao">
+            <h3>Animais excluídos ({animais.length})</h3>
+            {animais.length === 0 ? (
+              <p className="sub">Nenhum animal na lixeira.</p>
+            ) : (
+              <ul className="historico">
+                {animais.map((an) => (
+                  <li key={an.id}>
+                    <div className="hist-topo">
+                      <span>🐶 {an.nome} · {an.porte} · dono: {an.clientes?.nome}</span>
+                    </div>
+                    <div className="hist-rodape">
+                      <small className="sub">Excluído em {fmtDataHora(an.excluido_em)}</small>
+                      <button className="secundario" onClick={() => restaurar('animais', an.id, `o animal ${an.nome} (${an.clientes?.nome})`)}>
                         ↺ Restaurar
                       </button>
                     </div>

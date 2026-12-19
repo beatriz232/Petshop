@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
+import AnimalForm from '../components/AnimalForm'
 import {
   FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, mensagemErro, novoId,
 } from '../utils'
@@ -12,6 +13,9 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   const [carregando, setCarregando] = useState(true)
   const [erroCarga, setErroCarga] = useState('')
   const [editando, setEditando] = useState(false)
+  const [dados, setDados] = useState(null) // telefone e endereço (tabela clientes)
+  const [animais, setAnimais] = useState([])
+  const [animalAberto, setAnimalAberto] = useState(null) // {} = novo, objeto = editar
 
   // formulário de pagamento
   const [idPag, setIdPag] = useState(novoId())
@@ -25,8 +29,15 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   async function carregar() {
     setCarregando(true)
     setErroCarga('')
-    const [c, v, p] = await Promise.all([
+    const [c, d, a, v, p] = await Promise.all([
       supabase.from('saldo_clientes').select('*').eq('id', clienteId).single(),
+      supabase.from('clientes').select('*').eq('id', clienteId).single(),
+      supabase
+        .from('animais')
+        .select('id, nome, porte, raca, observacoes, created_at')
+        .eq('cliente_id', clienteId)
+        .is('excluido_em', null)
+        .order('nome'),
       supabase
         .from('vendas')
         .select('id, data, forma_pagamento, total, created_at, itens_venda(id, produto, quantidade, unidade, subtotal, created_at)')
@@ -39,9 +50,11 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
         .is('excluido_em', null),
     ])
     setCarregando(false)
-    const falha = c.error || v.error || p.error
+    const falha = c.error || d.error || a.error || v.error || p.error
     if (falha) return setErroCarga(mensagemErro(falha))
     setCliente(c.data)
+    setDados(d.data)
+    setAnimais(a.data)
     setVendas(v.data)
     setPagamentos(p.data)
   }
@@ -96,6 +109,13 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
     carregar()
   }
 
+  async function excluirAnimal(an) {
+    if (!confirm(`Mover para a Lixeira o animal "${an.nome}"?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
+    const { error } = await supabase.from('animais').update({ excluido_em: new Date().toISOString() }).eq('id', an.id)
+    if (error) return alert(mensagemErro(error))
+    carregar()
+  }
+
   if (carregando && !cliente) return <p className="sub centralizado">Carregando…</p>
 
   return (
@@ -110,10 +130,19 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
             <div className="cliente-cab">
               <div>
                 <h2>{cliente.nome}</h2>
-                <p className="sub">{cliente.telefone || 'sem telefone'}</p>
               </div>
               <button className="secundario" onClick={() => setEditando(true)}>Editar</button>
             </div>
+            <dl className="dados-cliente">
+              <dt>Telefone</dt>
+              <dd>{dados?.telefone || <span className="sub">não informado</span>}</dd>
+              <dt>Endereço</dt>
+              <dd>{dados?.endereco || <span className="sub">não informado</span>}</dd>
+              <dt>Bairro</dt>
+              <dd>{dados?.bairro || <span className="sub">não informado</span>}</dd>
+              <dt>Ponto de referência</dt>
+              <dd>{dados?.ponto_referencia || <span className="sub">não informado</span>}</dd>
+            </dl>
             <div className="numeros">
               <div className={`numero ${saldo > 0 ? 'destaque-num' : ''}`}>
                 <span>Saldo devedor</span>
@@ -131,6 +160,34 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="cartao">
+            <div className="cliente-cab">
+              <h3>Animais ({animais.length})</h3>
+              <button className="primario" onClick={() => setAnimalAberto({})}>+ Animal</button>
+            </div>
+            {animais.length === 0 ? (
+              <p className="sub">Nenhum animal cadastrado.</p>
+            ) : (
+              <ul className="historico">
+                {animais.map((an) => (
+                  <li key={an.id}>
+                    <div className="hist-topo">
+                      <span>
+                        <strong>🐶 {an.nome}</strong> <span className="etiqueta">{an.porte}</span>
+                        {an.raca && <span className="sub"> · {an.raca}</span>}
+                      </span>
+                    </div>
+                    {an.observacoes && <p className="obs-animal">⚠️ {an.observacoes}</p>}
+                    <div className="hist-rodape">
+                      <button className="secundario" onClick={() => setAnimalAberto(an)}>Editar</button>
+                      <button className="link perigo" onClick={() => excluirAnimal(an)}>Excluir</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="cartao">
@@ -199,9 +256,18 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
 
       {editando && (
         <ClienteForm
-          cliente={cliente}
+          cliente={dados || cliente}
           onCancelar={() => setEditando(false)}
           onSalvo={() => { setEditando(false); carregar() }}
+        />
+      )}
+
+      {animalAberto && (
+        <AnimalForm
+          clienteId={clienteId}
+          animal={animalAberto}
+          onCancelar={() => setAnimalAberto(null)}
+          onSalvo={() => { setAnimalAberto(null); carregar() }}
         />
       )}
     </div>

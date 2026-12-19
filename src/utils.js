@@ -1,5 +1,6 @@
 export const FORMAS = ['Dinheiro', 'Pix', 'Cartão', 'A prazo']
 export const FORMAS_PAGAMENTO = ['Dinheiro', 'Pix', 'Cartão']
+export const PORTES = ['Pequeno', 'Médio', 'Grande', 'Gigante']
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 export const brl = (v) => moeda.format(Number(v) || 0)

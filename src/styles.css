@@ -30,7 +30,7 @@ p { margin: 8px 0; }
 code { background: #eef1f4; padding: 1px 5px; border-radius: 4px; }
 
 /* ---------- campos e botões ---------- */
-input, select, button { font: inherit; }
+input, select, button, textarea { font: inherit; }
 
 input, select {
   width: 100%;
@@ -41,11 +41,15 @@ input, select {
   background: #fff;
   color: var(--texto);
 }
-input:focus, select:focus { outline: 2px solid var(--primaria); outline-offset: 0; border-color: var(--primaria); }
+textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px;
+  background: #fff; color: var(--texto); resize: vertical;
+}
+textarea:focus, input:focus, select:focus { outline: 2px solid var(--primaria); outline-offset: 0; border-color: var(--primaria); }
 input[type='checkbox'] { width: 22px; min-height: 22px; height: 22px; }
 
 label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: .95rem; }
-label > input, label > select, label > div { margin-top: 6px; font-weight: 400; }
+label > input, label > select, label > div, label > textarea { margin-top: 6px; font-weight: 400; }
 
 button {
   min-height: 48px;
@@ -238,4 +242,14 @@ button.link.perigo, .perigo { color: var(--perigo); }
   background: rgba(15, 23, 42, .45);
   display: grid; place-items: center; padding: 16px;
 }
-.modal { width: 100%; max-width: 420px; margin: 0; }
+.modal { width: 100%; max-width: 420px; margin: 0; max-height: calc(100vh - 32px); overflow-y: auto; }
+
+/* ---------- dados do cliente / animais ---------- */
+.dados-cliente { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 14px; }
+.dados-cliente dt { color: var(--suave); font-size: .9rem; }
+.dados-cliente dd { margin: 0; word-break: break-word; }
+@media (max-width: 600px) {
+  .dados-cliente { grid-template-columns: 1fr; gap: 2px; }
+  .dados-cliente dd { margin-bottom: 8px; }
+}
+.obs-animal { margin: 6px 0 0; color: var(--alerta); background: var(--alerta-claro); padding: 6px 10px; border-radius: 8px; font-size: .9rem; }
