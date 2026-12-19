@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, lerCentavos, emCentavos, reais, novoId } from '../utils'
 import { falha } from '../erros'
@@ -19,6 +19,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   // ---- cadastros ----
   const [clientes, setClientes] = useState([])
   const [precos, setPrecos] = useState({})
+  const [erroPrecos, setErroPrecos] = useState('')
   const [animais, setAnimais] = useState([])
 
   // ---- campos ----
@@ -40,21 +41,30 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
-  // carrega clientes e preços
+  // carrega clientes (e, na edição, já escolhe o cliente do agendamento)
+  const clienteInicial = agendamento?.cliente_id
   useEffect(() => {
     buscarTudo(() =>
       supabase.from('clientes').select('id, nome, telefone, endereco, bairro, ponto_referencia').order('nome').order('id')
     )
       .then((lista) => {
         setClientes(lista)
-        if (agendamento?.cliente_id) setCliente(lista.find((c) => c.id === agendamento.cliente_id) || null)
+        if (clienteInicial) setCliente(lista.find((c) => c.id === clienteInicial) || null)
       })
       .catch((e) => setErro(falha(e, { tela: 'Banho e Tosa', acao: 'carregar clientes', tipo: 'carregar' })))
-    supabase.from('precos_banho_tosa').select('chave, valor').then(({ data: linhas, error }) => {
-      if (error) return falha(error, { tela: 'Banho e Tosa', acao: 'carregar preços', tipo: 'carregar' })
-      setPrecos(Object.fromEntries(linhas.map((l) => [l.chave, Number(l.valor)])))
-    })
+  }, [clienteInicial])
+
+  // preços padrão (preenchem o valor sozinhos)
+  const carregarPrecos = useCallback(async () => {
+    setErroPrecos('')
+    const { data: linhas, error } = await supabase.from('precos_banho_tosa').select('chave, valor')
+    if (error) {
+      falha(error, { tela: 'Banho e Tosa', acao: 'carregar preços', tipo: 'carregar' })
+      return setErroPrecos('Não foi possível carregar os preços padrão (verifique a internet).')
+    }
+    setPrecos(Object.fromEntries(linhas.map((l) => [l.chave, Number(l.valor)])))
   }, [])
+  useEffect(() => { carregarPrecos() }, [carregarPrecos])
 
   // animais do cliente escolhido
   async function carregarAnimais(clienteId) {
@@ -243,6 +253,9 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
             onChange={(e) => { setValor(e.target.value); setValorManual(true) }}
           />
         </label>
+        {erroPrecos && (
+          <p className="erro">{erroPrecos} Enquanto isso, digite o valor. <button type="button" className="link" onClick={carregarPrecos}>Tentar de novo</button></p>
+        )}
         {animal && sugerido > 0 && (
           <p className="sub dica-valor">
             Preço padrão para porte {animal.porte}: {brl(reais(sugerido))}

@@ -34,6 +34,7 @@ export default function Vendas() {
   // ---- cadastros auxiliares ----
   const [produtos, setProdutos] = useState([])
   const [clientes, setClientes] = useState([])
+  const [erroCadastros, setErroCadastros] = useState('')
 
   // ---- formulário ----
   const [idVenda, setIdVenda] = useState(novoId())
@@ -68,6 +69,8 @@ export default function Vendas() {
     else falha(p.error, { tela: 'Vendas', acao: 'carregar produtos', tipo: 'carregar' })
     if (!c.error) setClientes(c.data)
     else falha(c.error, { tela: 'Vendas', acao: 'carregar clientes', tipo: 'carregar' })
+    const faltou = [p.error && 'as sugestões de produtos', c.error && 'a lista de clientes'].filter(Boolean)
+    setErroCadastros(faltou.length ? `Não foi possível carregar ${faltou.join(' e ')}. Verifique a internet.` : '')
   }
 
   const pedido = useRef(0)
@@ -338,6 +341,9 @@ export default function Vendas() {
       {/* ================= REGISTRAR VENDA ================= */}
       <section className="cartao">
         <h2>Registrar venda</h2>
+        {erroCadastros && (
+          <p className="erro">{erroCadastros} <button type="button" className="link" onClick={carregarCadastros}>Tentar de novo</button></p>
+        )}
         <form onSubmit={salvar} noValidate>
           <fieldset className="campos" disabled={salvando}>
           <datalist id="lista-produtos">

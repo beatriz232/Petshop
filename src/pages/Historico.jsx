@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, fmtDataHora, somarDias, inicioDoDiaISO } from '../utils'
 import { falha } from '../erros'
@@ -86,15 +86,24 @@ export default function Historico() {
 
   const nomesClientes = useMemo(() => new Map(clientes.map((c) => [c.id, c.nome])), [clientes])
   const [nomesAnimais, setNomesAnimais] = useState(new Map())
+  const [erroNomes, setErroNomes] = useState('')
 
-  useEffect(() => {
-    buscarTudo(() => supabase.from('clientes').select('id, nome, telefone').order('nome').order('id'))
-      .then(setClientes)
-      .catch((e) => falha(e, { tela: 'Histórico', acao: 'carregar clientes', tipo: 'carregar' }))
-    buscarTudo(() => supabase.from('animais').select('id, nome').order('id'))
-      .then((l) => setNomesAnimais(new Map(l.map((a) => [a.id, a.nome]))))
-      .catch((e) => falha(e, { tela: 'Histórico', acao: 'carregar animais', tipo: 'carregar' }))
+  // nomes de clientes e animais (para mostrar no lugar dos códigos)
+  const carregarNomes = useCallback(async () => {
+    setErroNomes('')
+    const [c, a] = await Promise.allSettled([
+      buscarTudo(() => supabase.from('clientes').select('id, nome, telefone').order('nome').order('id')),
+      buscarTudo(() => supabase.from('animais').select('id, nome').order('id')),
+    ])
+    if (c.status === 'fulfilled') setClientes(c.value)
+    else falha(c.reason, { tela: 'Histórico', acao: 'carregar clientes', tipo: 'carregar' })
+    if (a.status === 'fulfilled') setNomesAnimais(new Map(a.value.map((x) => [x.id, x.nome])))
+    else falha(a.reason, { tela: 'Histórico', acao: 'carregar animais', tipo: 'carregar' })
+    if (c.status === 'rejected' || a.status === 'rejected') {
+      setErroNomes('Não foi possível carregar os nomes de clientes e animais (verifique a internet).')
+    }
   }, [])
+  useEffect(() => { carregarNomes() }, [carregarNomes])
 
   const pedido = useRef(0)
 
@@ -242,6 +251,7 @@ export default function Historico() {
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}
+      {erroNomes && <p className="erro">{erroNomes} <button className="link" onClick={carregarNomes}>Tentar de novo</button></p>}
 
       <div className="cartao">
         <h3>

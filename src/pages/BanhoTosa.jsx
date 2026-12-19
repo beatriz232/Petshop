@@ -31,6 +31,7 @@ export default function BanhoTosa() {
   const [dia, setDia] = useState(hoje())
   const [lista, setLista] = useState([])
   const [qtdNaoPagos, setQtdNaoPagos] = useState(0)
+  const [erroNaoPagos, setErroNaoPagos] = useState(false)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [editando, setEditando] = useState(null) // null | {} (novo) | agendamento
@@ -58,9 +59,11 @@ export default function BanhoTosa() {
     ])
     if (meu !== pedido.current) return
     setCarregando(false)
+    if (np.error) falha(np.error, { tela: 'Banho e Tosa', acao: 'contar não pagos', tipo: 'carregar' })
+    else setQtdNaoPagos(np.count || 0)
+    setErroNaoPagos(Boolean(np.error))
     if (r.error) return setErro(falha(r.error, { tela: 'Banho e Tosa', acao: `carregar ${visao}`, tipo: 'carregar' }))
     setLista(r.data.sort(ordenar))
-    if (!np.error) setQtdNaoPagos(np.count || 0)
   }
 
   useEffect(() => { carregar() }, [visao, dia, semanaIni])
@@ -208,11 +211,18 @@ export default function BanhoTosa() {
           <button className={visao === 'dia' ? 'sel' : ''} onClick={() => setVisao('dia')}>Agenda do dia</button>
           <button className={visao === 'semana' ? 'sel' : ''} onClick={() => setVisao('semana')}>Semana</button>
           <button className={visao === 'naopagos' ? 'sel' : ''} onClick={() => setVisao('naopagos')}>
-            Não pagos{qtdNaoPagos > 0 ? ` (${qtdNaoPagos})` : ''}
+            Não pagos{erroNaoPagos ? ' (?)' : qtdNaoPagos > 0 ? ` (${qtdNaoPagos})` : ''}
           </button>
           <button className={visao === 'precos' ? 'sel' : ''} onClick={() => setVisao('precos')}>Preços</button>
         </div>
       </div>
+
+      {erroNaoPagos && visao !== 'precos' && (
+        <p className="erro">
+          Não foi possível contar os atendimentos não pagos (verifique a internet).{' '}
+          <button className="link" onClick={() => carregar()}>Tentar de novo</button>
+        </p>
+      )}
 
       {visao === 'precos' && <PrecosBanhoTosa />}
 

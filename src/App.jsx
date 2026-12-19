@@ -36,7 +36,10 @@ export default function App() {
 
   useEffect(() => {
     if (!configurado) return
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) falha(error, { tela: 'Login', acao: 'ler sessão', tipo: 'carregar' })
+      setSessao(data?.session ?? null) // sem sessão válida: mostra o login
+    })
     const { data } = supabase.auth.onAuthStateChange((_ev, s) => setSessao(s))
     return () => data.subscription.unsubscribe()
   }, [])
@@ -88,7 +91,7 @@ export default function App() {
           ))}
         </nav>
         <StatusSalvamento className="so-celular" />
-        <button className="sair" onClick={() => supabase.auth.signOut()} title={sessao.user.email}>
+        <button className="sair" onClick={() => sair(alert)} title={sessao.user.email}>
           Sair
         </button>
       </header>
