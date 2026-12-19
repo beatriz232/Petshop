@@ -1,11 +1,22 @@
 -- =====================================================================
---  PET SHOP — SUPORTE: histórico de alterações + registro de erros
+--  PET SHOP — 03: histórico de alterações + registro de erros
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
---  Rode DEPOIS do etapa1-clientes-animais.sql.
+--  Rode DEPOIS do 02_clientes_animais.sql.
 --  Não altera nenhuma coluna das tabelas existentes: só cria duas
 --  tabelas novas e "liga" um gatilho (trigger) nas tabelas atuais.
 --  Pode rodar mais de uma vez sem problema.
 -- =====================================================================
+
+-- Confere se os arquivos anteriores já foram rodados
+do $$
+begin
+  if to_regclass('public.vendas') is null then
+    raise exception 'FALTA RODAR ANTES: sql/01_banco_inicial.sql';
+  end if;
+  if to_regclass('public.animais') is null then
+    raise exception 'FALTA RODAR ANTES: sql/02_clientes_animais.sql';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- HISTÓRICO: uma linha por criação / edição / exclusão / restauração
@@ -120,8 +131,8 @@ revoke execute on function registrar_historico_item() from public, anon, authent
 
 -- ---------------------------------------------------------------------
 -- Liga o gatilho nas tabelas. agendamentos e entregas ainda não existem
--- (serão criadas nas etapas 2 e 3): ficam de fora agora e são ligadas
--- pelos SQLs daquelas etapas (ou rodando este arquivo de novo).
+-- (são criadas no 05_ e no 06_): ficam de fora agora e são ligadas
+-- por aqueles arquivos (ou rodando este arquivo de novo).
 -- ---------------------------------------------------------------------
 do $$
 declare t text;
@@ -164,13 +175,18 @@ create index if not exists erros_data_idx on erros(ocorrido_em desc);
 alter table historico enable row level security;
 alter table erros     enable row level security;
 
-drop policy if exists "ler (logados)" on historico;
-create policy "ler (logados)" on historico for select to authenticated using (true);
-
-drop policy if exists "ler (logados)"     on erros;
-drop policy if exists "inserir (logados)" on erros;
-create policy "ler (logados)"     on erros for select to authenticated using (true);
-create policy "inserir (logados)" on erros for insert to authenticated with check (usuario_id = auth.uid());
+-- (só cria as regras se a tabela ainda não tiver nenhuma: depois do
+-- 07_usuarios_autorizados.sql, rodar este arquivo de novo não as afrouxa)
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'historico') then
+    create policy "ler (logados)" on historico for select to authenticated using (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'erros') then
+    create policy "ler (logados)"     on erros for select to authenticated using (true);
+    create policy "inserir (logados)" on erros for insert to authenticated with check (usuario_id = auth.uid());
+  end if;
+end $$;
 
 revoke insert, update, delete on historico from anon, authenticated;
 revoke update, delete         on erros     from anon, authenticated;

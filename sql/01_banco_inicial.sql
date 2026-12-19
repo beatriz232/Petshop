@@ -1,7 +1,10 @@
 -- =====================================================================
---  PET SHOP — criação do banco de dados
+--  PET SHOP — 01: criação do banco de dados
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
---  Pode rodar mais de uma vez sem problema.
+--  Depois rode, em ordem, 02_, 03_, 04_... (todos da pasta sql/).
+--  Pode rodar mais de uma vez sem problema: numa nova execução ele NÃO
+--  volta a view saldo_clientes para a versão antiga e NÃO afrouxa as
+--  regras de acesso criadas pelos arquivos seguintes.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -60,29 +63,39 @@ create index if not exists pagamentos_data_idx    on pagamentos(data);
 -- VIEWS
 -- ---------------------------------------------------------------------
 
--- Saldo devedor de cada cliente (ignora o que está na lixeira)
-create or replace view saldo_clientes with (security_invoker = true) as
-select
-  c.id,
-  c.nome,
-  c.telefone,
-  coalesce(v.total_prazo, 0)                             as total_prazo,
-  coalesce(p.total_pago, 0)                              as total_pago,
-  coalesce(v.total_prazo, 0) - coalesce(p.total_pago, 0) as saldo,
-  p.ultimo_pagamento
-from clientes c
-left join (
-  select cliente_id, sum(total) as total_prazo
-  from vendas
-  where forma_pagamento = 'A prazo' and excluido_em is null
-  group by cliente_id
-) v on v.cliente_id = c.id
-left join (
-  select cliente_id, sum(valor) as total_pago, max(data) as ultimo_pagamento
-  from pagamentos
-  where excluido_em is null
-  group by cliente_id
-) p on p.cliente_id = c.id;
+-- Saldo devedor de cada cliente (ignora o que está na lixeira).
+-- Só é criada numa instalação NOVA: a versão atual (que também soma banho
+-- e tosa "A prazo") está no 05_banho_tosa.sql. Assim, rodar este arquivo
+-- de novo não troca a view pela versão antiga.
+do $$
+begin
+  if to_regclass('public.saldo_clientes') is null then
+    execute $v$
+      create view saldo_clientes with (security_invoker = true) as
+      select
+        c.id,
+        c.nome,
+        c.telefone,
+        coalesce(v.total_prazo, 0)                             as total_prazo,
+        coalesce(p.total_pago, 0)                              as total_pago,
+        coalesce(v.total_prazo, 0) - coalesce(p.total_pago, 0) as saldo,
+        p.ultimo_pagamento
+      from clientes c
+      left join (
+        select cliente_id, sum(total) as total_prazo
+        from vendas
+        where forma_pagamento = 'A prazo' and excluido_em is null
+        group by cliente_id
+      ) v on v.cliente_id = c.id
+      left join (
+        select cliente_id, sum(valor) as total_pago, max(data) as ultimo_pagamento
+        from pagamentos
+        where excluido_em is null
+        group by cliente_id
+      ) p on p.cliente_id = c.id
+    $v$;
+  end if;
+end $$;
 
 -- Nomes de produtos já vendidos, com o último preço e a última unidade usados
 create or replace view produtos_usados with (security_invoker = true) as
@@ -167,6 +180,8 @@ grant  execute on function registrar_venda(uuid, date, text, uuid, text, jsonb) 
 -- Só usuários logados leem e gravam. NÃO existe permissão de DELETE:
 -- nada pode ser apagado de verdade. "Excluir" no sistema apenas
 -- preenche o campo excluido_em (vai para a Lixeira).
+-- As regras só são criadas se a tabela ainda não tiver nenhuma: depois
+-- do 07_usuarios_autorizados.sql, rodar este arquivo de novo não as afrouxa.
 -- ---------------------------------------------------------------------
 
 alter table clientes    enable row level security;
@@ -178,17 +193,16 @@ do $$
 declare t text;
 begin
   foreach t in array array['clientes', 'vendas', 'itens_venda', 'pagamentos'] loop
-    execute format('drop policy if exists "ler (logados)" on %I', t);
-    execute format('drop policy if exists "inserir (logados)" on %I', t);
-    execute format('drop policy if exists "alterar (logados)" on %I', t);
-    execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
-    execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
-    execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t) then
+      execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
+      execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
+      -- itens de venda nunca mudam depois de gravados
+      if t <> 'itens_venda' then
+        execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+      end if;
+    end if;
   end loop;
 end $$;
-
--- Itens de venda nunca mudam depois de gravados
-drop policy if exists "alterar (logados)" on itens_venda;
 
 -- Garantia extra contra DELETE, mesmo por engano
 revoke delete on clientes, vendas, itens_venda, pagamentos from anon, authenticated;

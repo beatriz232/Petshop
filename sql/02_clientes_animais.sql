@@ -1,9 +1,18 @@
 -- =====================================================================
---  PET SHOP — ETAPA 1: endereço dos clientes + cadastro de animais
+--  PET SHOP — 02: endereço dos clientes + cadastro de animais
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
 --  Só ADICIONA coisas: não apaga nem recria nenhuma tabela.
+--  Rode DEPOIS do 01_banco_inicial.sql.
 --  Pode rodar mais de uma vez sem problema.
 -- =====================================================================
+
+-- Confere se o arquivo anterior já foi rodado
+do $$
+begin
+  if to_regclass('public.vendas') is null then
+    raise exception 'FALTA RODAR ANTES: sql/01_banco_inicial.sql';
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- CLIENTES: novos campos de endereço (todos opcionais)
@@ -34,11 +43,18 @@ create index if not exists animais_cliente_idx on animais(cliente_id);
 -- ---------------------------------------------------------------------
 alter table animais enable row level security;
 
-drop policy if exists "ler (logados)"     on animais;
-drop policy if exists "inserir (logados)" on animais;
-drop policy if exists "alterar (logados)" on animais;
-create policy "ler (logados)"     on animais for select to authenticated using (true);
-create policy "inserir (logados)" on animais for insert to authenticated with check (true);
-create policy "alterar (logados)" on animais for update to authenticated using (true) with check (true);
+-- (só cria as regras se a tabela ainda não tiver nenhuma: depois do
+-- 07_usuarios_autorizados.sql, rodar este arquivo de novo não as afrouxa)
+do $$
+declare t text;
+begin
+  foreach t in array array['animais'] loop
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t) then
+      execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
+      execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
+      execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+    end if;
+  end loop;
+end $$;
 
 revoke delete on animais from anon, authenticated;

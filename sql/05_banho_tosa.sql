@@ -1,7 +1,7 @@
 -- =====================================================================
---  PET SHOP — ETAPA 2: BANHO E TOSA
+--  PET SHOP — 05: BANHO E TOSA
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
---  Rode DEPOIS do tempo-real-e-lembrete.sql.
+--  Rode DEPOIS do 04_tempo_real_lembrete.sql.
 --  Cria 2 tabelas novas e atualiza a view do saldo dos clientes
 --  (mesmas colunas de antes; agora soma também banho e tosa "A prazo").
 --  Não apaga nem altera nenhuma tabela existente. Pode rodar de novo.
@@ -11,14 +11,17 @@
 -- sem mudar nada e diz qual falta).
 do $$
 begin
+  if to_regclass('public.vendas') is null then
+    raise exception 'FALTA RODAR ANTES: sql/01_banco_inicial.sql';
+  end if;
   if to_regclass('public.animais') is null then
-    raise exception 'FALTA RODAR ANTES: sql/etapa1-clientes-animais.sql';
+    raise exception 'FALTA RODAR ANTES: sql/02_clientes_animais.sql';
   end if;
   if to_regprocedure('public.registrar_historico()') is null then
-    raise exception 'FALTA RODAR ANTES: sql/suporte-historico-erros.sql';
+    raise exception 'FALTA RODAR ANTES: sql/03_historico_erros.sql';
   end if;
   if to_regclass('public.relatorios_baixados') is null then
-    raise exception 'FALTA RODAR ANTES: sql/tempo-real-e-lembrete.sql';
+    raise exception 'FALTA RODAR ANTES: sql/04_tempo_real_lembrete.sql';
   end if;
 end $$;
 
@@ -107,16 +110,17 @@ left join (
 alter table precos_banho_tosa enable row level security;
 alter table agendamentos      enable row level security;
 
+-- (só cria as regras se a tabela ainda não tiver nenhuma: depois do
+-- 07_usuarios_autorizados.sql, rodar este arquivo de novo não as afrouxa)
 do $$
 declare t text;
 begin
   foreach t in array array['precos_banho_tosa', 'agendamentos'] loop
-    execute format('drop policy if exists "ler (logados)" on %I', t);
-    execute format('drop policy if exists "inserir (logados)" on %I', t);
-    execute format('drop policy if exists "alterar (logados)" on %I', t);
-    execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
-    execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
-    execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t) then
+      execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
+      execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
+      execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+    end if;
   end loop;
 end $$;
 

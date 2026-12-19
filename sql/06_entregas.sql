@@ -1,7 +1,7 @@
 -- =====================================================================
---  PET SHOP — ETAPA 3: ENTREGA DE PRODUTOS
+--  PET SHOP — 06: ENTREGA DE PRODUTOS
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
---  Rode DEPOIS do etapa2-banho-e-tosa.sql.
+--  Rode DEPOIS do 05_banho_tosa.sql.
 --  Cria a tabela "entregas" e uma função NOVA para registrar venda com
 --  entrega. Não altera nenhuma tabela existente, e a função atual
 --  registrar_venda continua igual. Pode rodar mais de uma vez.
@@ -10,17 +10,20 @@
 -- Confere se os arquivos anteriores já foram rodados
 do $$
 begin
+  if to_regclass('public.vendas') is null then
+    raise exception 'FALTA RODAR ANTES: sql/01_banco_inicial.sql';
+  end if;
   if to_regclass('public.animais') is null then
-    raise exception 'FALTA RODAR ANTES: sql/etapa1-clientes-animais.sql';
+    raise exception 'FALTA RODAR ANTES: sql/02_clientes_animais.sql';
   end if;
   if to_regprocedure('public.registrar_historico()') is null then
-    raise exception 'FALTA RODAR ANTES: sql/suporte-historico-erros.sql';
+    raise exception 'FALTA RODAR ANTES: sql/03_historico_erros.sql';
   end if;
   if to_regclass('public.relatorios_baixados') is null then
-    raise exception 'FALTA RODAR ANTES: sql/tempo-real-e-lembrete.sql';
+    raise exception 'FALTA RODAR ANTES: sql/04_tempo_real_lembrete.sql';
   end if;
   if to_regclass('public.agendamentos') is null then
-    raise exception 'FALTA RODAR ANTES: sql/etapa2-banho-e-tosa.sql';
+    raise exception 'FALTA RODAR ANTES: sql/05_banho_tosa.sql';
   end if;
 end $$;
 
@@ -160,12 +163,19 @@ grant  execute on function registrar_venda_com_entrega(uuid, date, text, uuid, t
 -- ---------------------------------------------------------------------
 alter table entregas enable row level security;
 
-drop policy if exists "ler (logados)"     on entregas;
-drop policy if exists "inserir (logados)" on entregas;
-drop policy if exists "alterar (logados)" on entregas;
-create policy "ler (logados)"     on entregas for select to authenticated using (true);
-create policy "inserir (logados)" on entregas for insert to authenticated with check (true);
-create policy "alterar (logados)" on entregas for update to authenticated using (true) with check (true);
+-- (só cria as regras se a tabela ainda não tiver nenhuma: depois do
+-- 07_usuarios_autorizados.sql, rodar este arquivo de novo não as afrouxa)
+do $$
+declare t text;
+begin
+  foreach t in array array['entregas'] loop
+    if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t) then
+      execute format('create policy "ler (logados)" on %I for select to authenticated using (true)', t);
+      execute format('create policy "inserir (logados)" on %I for insert to authenticated with check (true)', t);
+      execute format('create policy "alterar (logados)" on %I for update to authenticated using (true) with check (true)', t);
+    end if;
+  end loop;
+end $$;
 
 revoke delete on entregas from anon, authenticated;
 

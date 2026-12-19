@@ -1,13 +1,16 @@
 # 🐾 Sistema do Pet Shop
 
-Sistema simples para registrar as vendas do pet shop, acompanhar o fechamento do mês e controlar as contas a receber (vendas "A prazo"). Funciona no computador e no celular.
+Sistema simples para registrar as vendas, o banho e tosa e as entregas do pet shop, acompanhar o fechamento do mês e controlar as contas a receber ("A prazo"). Funciona no computador e no celular.
 
 **O que ele faz:**
 
-- **Vendas**: registrar uma venda com vários itens (em "un" ou em "kg"), forma de pagamento e cliente. Ao lado aparecem o total do dia, o total por forma de pagamento e a lista das vendas. Dá para ver qualquer outro dia.
-- **Mês**: mostra o fechamento do mês (total, número de vendas, ticket médio, quanto entrou no caixa, total a prazo, gráfico por dia, produtos que mais venderam) e tem o botão **Baixar planilha do mês**, que gera um arquivo para abrir no Excel.
+- **Vendas**: registrar uma venda com vários itens (em "un" ou em "kg"), forma de pagamento, cliente e, se quiser, entrega. Ao lado aparecem o total do dia, o total por forma de pagamento e a lista das vendas. Dá para ver qualquer outro dia.
+- **Banho e Tosa**: agenda do dia e da semana, cadastro dos animais, preços padrão por porte, pagamento de cada atendimento.
+- **Entregas**: entregas do dia e pendentes, com mapa, WhatsApp e texto para o entregador.
+- **Relatórios** e **Mês**: totais do período (vendas, banho e tosa, entregas, caixa, a prazo), gráfico por dia, produtos e serviços mais vendidos, planilha completa (.xlsx) e PDF.
 - **A receber**: mostra quem está devendo e quanto, e permite registrar pagamentos (parciais ou "quitar tudo").
 - **Lixeira**: o que for excluído vai para cá e pode ser restaurado. **Nada é apagado de verdade.**
+- **Histórico**: quem alterou o quê, e quando; e os erros registrados pelo sistema.
 
 Não tem controle de estoque nem cadastro de produtos: você digita o nome do produto na hora, e o sistema sugere os nomes que já usou antes, com o último preço.
 
@@ -31,15 +34,29 @@ Não tem controle de estoque nem cadastro de produtos: você digita o nome do pr
 
 ## Passo 2 — Criar as tabelas (rodar o SQL)
 
+Os arquivos ficam na pasta **`sql/`** e são numerados na ordem em que devem ser rodados:
+
+| Ordem | Arquivo | O que faz |
+|---|---|---|
+| 1 | `01_banco_inicial.sql` | clientes, vendas, itens, pagamentos |
+| 2 | `02_clientes_animais.sql` | endereço dos clientes e animais |
+| 3 | `03_historico_erros.sql` | histórico de alterações e registro de erros |
+| 4 | `04_tempo_real_lembrete.sql` | atualização automática e lembrete do relatório |
+| 5 | `05_banho_tosa.sql` | banho e tosa |
+| 6 | `06_entregas.sql` | entregas |
+| … | os próximos números | correções e melhorias (rode sempre em ordem) |
+
+Para cada arquivo, **na ordem**:
+
 1. No menu da esquerda do Supabase, clique em **SQL Editor**.
 2. Clique em **New query** (nova consulta).
-3. Abra o arquivo **`supabase.sql`** (que está nesta pasta) num editor de texto, copie **todo** o conteúdo e cole na tela do Supabase.
+3. Abra o arquivo num editor de texto, copie **todo** o conteúdo e cole na tela do Supabase.
 4. Clique em **Run** (ou aperte Ctrl+Enter).
-5. Deve aparecer **"Success. No rows returned"**. Pronto, o banco está criado.
+5. Deve aparecer **"Success. No rows returned"**.
 
-> Se precisar, pode rodar esse arquivo de novo: ele não apaga nada.
+> Se aparecer **"FALTA RODAR ANTES: sql/…"**, rode primeiro o arquivo indicado. Nada foi alterado.
 
-> **Atualizações:** depois do `supabase.sql`, rode também, em ordem, os arquivos da pasta **`sql/`** (`etapa1-...`, `etapa2-...` etc.). Eles só adicionam campos e tabelas novas, sem apagar nada.
+> Qualquer arquivo pode ser rodado de novo sem problema: nenhum apaga dados, nenhum volta uma parte do banco para uma versão antiga e nenhum afrouxa as regras de acesso.
 
 ## Passo 3 — Criar o usuário do dono da loja
 
@@ -146,7 +163,7 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 - Aba **A receber** → toque no cliente → digite o valor → escolha a forma → **Registrar pagamento**. Ou use **Quitar tudo** para pagar o saldo inteiro.
 
 **Planilha do mês**
-- Aba **Mês** → escolha o mês → **Baixar planilha do mês**. O arquivo `.csv` abre direto no Excel, já com colunas separadas e valores com vírgula.
+- Aba **Mês** → escolha o mês → **Baixar planilha do mês**. É a mesma planilha completa da aba **Relatórios** (resumo, vendas, banho e tosa, entregas, pagamentos e contas a receber), em `.xlsx`, que abre no Google Planilhas e no Excel.
 
 ---
 
@@ -163,18 +180,22 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 |---|---|
 | Aparece "Configuração pendente" | O arquivo `.env` não existe ou está com nome errado (não pode ser `.env.txt`). Depois de corrigir, pare (Ctrl+C) e rode `npm run dev` de novo. Na Vercel, confira as variáveis e faça Redeploy. |
 | "E-mail ou senha incorretos" | Confira o usuário em Authentication → Users e se ele está confirmado. |
-| Erro dizendo que uma tabela ou função não existe | O `supabase.sql` não foi rodado inteiro. Rode de novo (Passo 2). |
+| Erro dizendo que uma tabela ou função não existe | Falta rodar algum arquivo da pasta `sql/`. Rode os arquivos em ordem (Passo 2); os que já foram rodados podem ser rodados de novo sem problema. |
 | `npm` não é reconhecido | Instale o Node.js e feche/abra o terminal. |
 
 ## Estrutura do projeto (para quem for mexer no código)
 
 ```
-supabase.sql               → criação do banco (tabelas, views, função, segurança)
+sql/                       → banco de dados, em ordem (01_, 02_, ...)
 src/App.jsx                → login e abas
-src/pages/Vendas.jsx       → registrar venda + vendas do dia
-src/pages/Mes.jsx          → fechamento do mês + planilha CSV
-src/pages/Receber.jsx      → contas a receber
-src/pages/ClienteDetalhe.jsx → saldo, histórico e pagamentos de um cliente
-src/pages/Lixeira.jsx      → restaurar vendas e pagamentos excluídos
-src/utils.js               → formatação de R$, datas e números
+src/pages/                 → uma tela por aba (Vendas, BanhoTosa, Entregas, Relatorios, Mes, Receber, Lixeira, Historico)
+src/components/            → formulários e partes reutilizadas pelas telas
+src/relatorio.js           → cálculo de todos os totais (usado por Relatórios e Mês)
+src/relatorioExcel.js      → planilha completa (.xlsx)
+src/salvamento.js          → toda gravação no banco passa por aqui (indicador "Salvo", "Tentar de novo")
+src/erros.js               → mensagens de erro e registro dos erros no banco
+src/realtime.js            → atualização automática das telas
+src/utils.js               → dinheiro, datas e formatação
 ```
+
+Para conferir o código: `npm run lint` (regras de React) e `npm run build`.
