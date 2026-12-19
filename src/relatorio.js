@@ -1,4 +1,4 @@
-import { FORMAS, hoje, somarDias, limitesMes, arred, somarReais } from './utils'
+import { FORMAS, hoje, somarDias, somarMeses, inicioDaSemana, limitesMes, arred, somarReais } from './utils'
 import { entregaDe, taxaCobrada } from './entregas'
 import { SERVICOS } from './banhotosa'
 
@@ -13,18 +13,12 @@ export const PERIODOS = [
 ]
 
 const mesDe = (dia) => dia.slice(0, 7)
-function mesAnteriorDe(mes) {
-  const [a, m] = mes.split('-').map(Number)
-  const d = new Date(a, m - 2, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
 
 // { de, ate } (AAAA-MM-DD) do período escolhido
 export function intervaloDo(tipo, personalizado = {}, dia = hoje()) {
   if (tipo === 'hoje') return { de: dia, ate: dia }
   if (tipo === 'semana') {
-    const [a, m, d] = dia.split('-').map(Number)
-    const seg = somarDias(dia, -((new Date(a, m - 1, d).getDay() + 6) % 7)) // segunda a domingo
+    const seg = inicioDaSemana(dia) // segunda a domingo
     return { de: seg, ate: somarDias(seg, 6) }
   }
   if (tipo === 'mes') {
@@ -32,7 +26,7 @@ export function intervaloDo(tipo, personalizado = {}, dia = hoje()) {
     return { de: inicio, ate: fim }
   }
   if (tipo === 'mes_anterior') {
-    const { inicio, fim } = limitesMes(mesAnteriorDe(mesDe(dia)))
+    const { inicio, fim } = limitesMes(somarMeses(mesDe(dia), -1))
     return { de: inicio, ate: fim }
   }
   return { de: personalizado.de || dia, ate: personalizado.ate || dia }
@@ -45,8 +39,7 @@ export function mesesInteiros(de, ate) {
   while (mes <= mesDe(ate)) {
     const { inicio, fim } = limitesMes(mes)
     if (inicio >= de && fim <= ate) meses.push(mes)
-    const [a, m] = mes.split('-').map(Number)
-    mes = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
+    mes = somarMeses(mes, 1)
   }
   return meses
 }

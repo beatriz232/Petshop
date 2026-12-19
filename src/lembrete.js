@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { hoje, limitesMes } from './utils'
+import { hoje, limitesMes, somarMeses } from './utils'
 import { falha } from './erros'
 
 // Qual mês o lembrete deve cobrar hoje (ou null):
@@ -9,17 +9,8 @@ export function mesDoLembrete() {
   const mes = dia.slice(0, 7)
   const d = Number(dia.slice(8, 10))
   if (dia === limitesMes(mes).fim) return mes
-  if (d <= 5) {
-    const [a, m] = mes.split('-').map(Number)
-    const ant = new Date(a, m - 2, 1)
-    return `${ant.getFullYear()}-${String(ant.getMonth() + 1).padStart(2, '0')}`
-  }
+  if (d <= 5) return somarMeses(mes, -1)
   return null
-}
-
-export function nomeDoMes(mes) {
-  const [a, m] = mes.split('-').map(Number)
-  return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' })
 }
 
 // true se este usuário já baixou (ou disse que baixou) o relatório do mês

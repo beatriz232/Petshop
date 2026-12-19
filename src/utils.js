@@ -85,11 +85,33 @@ export function limitesMes(mes) {
   return { inicio: `${mes}-01`, fim: `${mes}-${pad(dias)}`, dias }
 }
 
-export function nomeMes(mes) {
+// "2026-12", -1 -> "2026-11";  "2026-12", 1 -> "2027-01"
+export function somarMeses(mes, delta) {
   const [a, m] = mes.split('-').map(Number)
-  const s = new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  const d = new Date(a, m - 1 + delta, 1)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+}
+
+// Segunda-feira da semana do dia (semana de segunda a domingo)
+export function inicioDaSemana(dia) {
+  const [a, m, d] = dia.split('-').map(Number)
+  const ds = new Date(a, m - 1, d).getDay() // 0 = domingo
+  return somarDias(dia, -((ds + 6) % 7))
+}
+
+const primeiroDia = (mes) => {
+  const [a, m] = mes.split('-').map(Number)
+  return new Date(a, m - 1, 1)
+}
+
+// "2026-12" -> "Dezembro de 2026"
+export function nomeMes(mes) {
+  const s = primeiroDia(mes).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+
+// "2026-12" -> "dezembro"
+export const nomeDoMes = (mes) => primeiroDia(mes).toLocaleDateString('pt-BR', { month: 'long' })
 
 export const arred = (v) => Math.round((Number(v) || 0) * 100) / 100
 

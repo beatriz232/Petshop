@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { brl, hoje, fmtData, nomeDiaSemana, somarDias, somarReais } from '../utils'
+import { brl, hoje, fmtData, nomeDiaSemana, somarDias, inicioDaSemana, somarReais } from '../utils'
 import { falha } from '../erros'
 import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
@@ -15,13 +15,6 @@ import { useSeguirHoje } from '../hoje'
 const CAMPOS = `id, data, horario, cliente_id, animal_id, servicos, servico_outro, valor, busca_entrega, taxa_busca,
   total, observacoes, status, forma_pagamento, data_pagamento, created_at,
   clientes(nome, telefone, endereco, bairro, ponto_referencia), animais(nome, porte, raca, observacoes)`
-
-// segunda-feira da semana do dia
-function inicioSemana(dia) {
-  const [a, m, d] = dia.split('-').map(Number)
-  const ds = new Date(a, m - 1, d).getDay() // 0 = domingo
-  return somarDias(dia, -((ds + 6) % 7))
-}
 
 const ordenar = (a, b) => a.data.localeCompare(b.data) || a.horario.localeCompare(b.horario) || a.created_at.localeCompare(b.created_at)
 
@@ -38,7 +31,7 @@ export default function BanhoTosa() {
   const [mudando, setMudando] = useState(null) // id do agendamento com status sendo salvo
   const diaDeHoje = useSeguirHoje(setDia) // a agenda acompanha a virada do dia
 
-  const semanaIni = inicioSemana(dia)
+  const semanaIni = inicioDaSemana(dia)
   const pedido = useRef(0)
 
   const carregar = useCallback(async (silencioso = false) => {

@@ -13,7 +13,8 @@ import { enviarErrosPendentes, falha } from './erros'
 import { iniciarTempoReal, useConexao } from './realtime'
 import StatusSalvamento from './components/StatusSalvamento'
 import Avisos from './components/Avisos'
-import { mesDoLembrete, nomeDoMes, jaBaixou, marcarRelatorioBaixado } from './lembrete'
+import { mesDoLembrete, jaBaixou, marcarRelatorioBaixado } from './lembrete'
+import { nomeDoMes } from './utils'
 
 const ABAS = [
   { id: 'vendas', nome: 'Vendas' },

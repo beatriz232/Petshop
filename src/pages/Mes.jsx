@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { mesAtual, limitesMes, nomeMes, fmtData } from '../utils'
+import { mesAtual, limitesMes, nomeMes, somarMeses, fmtData } from '../utils'
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { avisarPlanilhaBaixada } from '../avisos'
@@ -7,12 +7,6 @@ import { marcarRelatorioBaixado } from '../lembrete'
 import { calcularResumo } from '../relatorio'
 import { carregarDadosRelatorio, TABELAS_RELATORIO } from '../relatorioDados'
 import ResumoRelatorio from '../components/ResumoRelatorio'
-
-function mudarMes(mes, delta) {
-  const [a, m] = mes.split('-').map(Number)
-  const d = new Date(a, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
 
 // Fechamento do mês: os MESMOS cálculos e a MESMA planilha da aba Relatórios
 // (vendas, banho e tosa, entregas, pagamentos), só que escolhendo pelo mês.
@@ -65,9 +59,9 @@ export default function Mes() {
     <div className="pilha">
       <div className="cartao">
         <div className="navegar-dia">
-          <button onClick={() => setMes(mudarMes(mes, -1))} aria-label="Mês anterior">◀</button>
+          <button onClick={() => setMes(somarMeses(mes, -1))} aria-label="Mês anterior">◀</button>
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
-          <button onClick={() => setMes(mudarMes(mes, 1))} aria-label="Próximo mês">▶</button>
+          <button onClick={() => setMes(somarMeses(mes, 1))} aria-label="Próximo mês">▶</button>
         </div>
         <h2 className="centralizado">Fechamento de {nomeMes(mes)}</h2>
         <p className="sub centralizado">De {fmtData(de)} a {fmtData(ate)}</p>
