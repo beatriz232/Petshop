@@ -174,8 +174,22 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 **Receber de um cliente**
 - Aba **A receber** → toque no cliente → digite o valor → escolha a forma → **Registrar pagamento**. Ou use **Quitar tudo** para pagar o saldo inteiro.
 
-**Planilha do mês**
-- Aba **Mês** → escolha o mês → **Baixar planilha do mês**. É a mesma planilha completa da aba **Relatórios** (resumo, vendas, banho e tosa, entregas, pagamentos e contas a receber), em `.xlsx`, que abre no Google Planilhas e no Excel.
+**Banho e tosa**
+- Aba **Banho e Tosa** → **+ Novo agendamento**: escolha o cliente na lista (ou **+ Novo cliente**), o animal, os serviços, a data e o horário. O valor vem dos **Preços** padrão (por serviço e porte), e pode ser mudado.
+- Veja a **Agenda do dia** ou a **Semana**. Em cada atendimento, toque no status (Agendado, Em atendimento, Pronto, Entregue), use os botões de WhatsApp (**Confirmar** e **Está pronto**) e registre o pagamento em **💰 Pagamento**. Se foi registrado errado, use **Desfazer pagamento** na mesma janela.
+- Pagamento **A prazo** vai para as Contas a receber do cliente. **Não pagos** lista os atendimentos já entregues que ainda não foram pagos.
+
+**Entregas**
+- Marque **🚚 Entrega** ao registrar a venda: os dados vêm do cadastro do cliente, e dá para informar a taxa, o horário e o troco.
+- Na aba **Entregas** (Hoje, Outro dia ou Pendentes), mude o status (Pendente, Saiu para entrega, Entregue, Cancelada), abra o **🗺️ Mapa**, avise o cliente pelo WhatsApp ou use **📋 Copiar dados da entrega** para mandar ao entregador.
+- Entrega **Cancelada** não cobra a taxa: ela sai do total da venda e da soma "Taxas de entrega". Se a entrega voltar a ficar ativa, a taxa volta.
+
+**Relatórios e planilha do mês**
+- Aba **Relatórios** → escolha o período (Hoje, Esta semana, Este mês, Mês anterior ou Personalizado). Aparecem os totais, o gráfico por dia e os produtos e serviços mais vendidos.
+- **📗 Baixar planilha** gera um arquivo `.xlsx` (abre no Google Planilhas e no Excel) com as abas: resumo, vendas, banho e tosa, entregas, pagamentos e contas a receber. **🖨️ Baixar PDF** abre a impressão: escolha "Salvar como PDF".
+- Aba **Mês** → escolha o mês e baixe a planilha. Os números e a planilha são os mesmos da aba Relatórios para aquele mês.
+- No último dia do mês e nos 5 primeiros dias do mês seguinte aparece no topo o aviso **"Já baixou o relatório?"**. Baixe a planilha e guarde: é a sua cópia de segurança.
+- Na aba **Vendas**, a partir das 18h aparece **📗 Baixar resumo de hoje**, com as vendas do dia em `.xlsx`.
 
 ---
 
@@ -201,9 +215,12 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 sql/                       → banco de dados, em ordem (01_, 02_, ...)
 src/App.jsx                → login e abas
 src/pages/                 → uma tela por aba (Vendas, BanhoTosa, Entregas, Relatorios, Mes, Receber, Lixeira, Historico)
-src/components/            → formulários e partes reutilizadas pelas telas
+src/components/            → formulários e partes reutilizadas pelas telas (ex.: VendaForm e VendasDoDia formam a aba Vendas)
 src/relatorio.js           → cálculo de todos os totais (usado por Relatórios e Mês)
+src/relatorioDados.js      → busca no banco os dados dos relatórios
 src/relatorioExcel.js      → planilha completa (.xlsx)
+src/planilha.js            → planilha simples do resumo de hoje (.xlsx)
+src/arquivo.js             → formatos das planilhas e download de arquivos
 src/salvamento.js          → toda gravação no banco passa por aqui (indicador "Salvo", "Tentar de novo")
 src/erros.js               → mensagens de erro e registro dos erros no banco
 src/realtime.js            → atualização automática das telas
