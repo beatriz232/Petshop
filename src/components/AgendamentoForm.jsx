@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, lerCentavos, emCentavos, reais, novoId } from '../utils'
 import { falha } from '../erros'
@@ -6,6 +6,7 @@ import { gravar } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, valorSugeridoCentavos, fmtHorario, textoServicos } from '../banhotosa'
 import ClienteForm from './ClienteForm'
 import AnimalForm from './AnimalForm'
+import EscolherCliente from './EscolherCliente'
 
 // centavos -> texto do campo (ex.: 12,50)
 const campoDeCentavos = (c) => (c / 100).toFixed(2).replace('.', ',')
@@ -24,7 +25,6 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const [data, setData] = useState(agendamento?.data || dataInicial || hoje())
   const [horario, setHorario] = useState(agendamento?.horario ? fmtHorario(agendamento.horario) : '')
   const [cliente, setCliente] = useState(null)
-  const [busca, setBusca] = useState('')
   const [animalId, setAnimalId] = useState(agendamento?.animal_id || '')
   const [servicos, setServicos] = useState(agendamento?.servicos || [])
   const [servicoOutro, setServicoOutro] = useState(agendamento?.servico_outro || '')
@@ -36,7 +36,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const [observacoes, setObservacoes] = useState(agendamento?.observacoes || '')
 
   const [conflitos, setConflitos] = useState([])
-  const [modal, setModal] = useState(null) // 'novo-cliente' | 'editar-cliente' | 'novo-animal'
+  const [modal, setModal] = useState(null) // 'editar-cliente' | 'novo-animal'
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
@@ -100,22 +100,8 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
     return () => { cancelado = true; clearTimeout(t) }
   }, [data, horario])
 
-  // busca de cliente por nome ou telefone
-  const encontrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
-    if (!termo) return []
-    const digitos = termo.replace(/\D/g, '')
-    return clientes
-      .filter((c) =>
-        c.nome.toLowerCase().includes(termo) ||
-        (digitos.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(digitos))
-      )
-      .slice(0, 8)
-  }, [busca, clientes])
-
   function escolherCliente(c) {
     setCliente(c)
-    setBusca('')
     setAnimalId('')
     setErro('')
   }
@@ -201,41 +187,12 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
 
         {/* ---------- cliente ---------- */}
         <label>Cliente</label>
-        {cliente ? (
-          <div className="escolhido">
-            <div>
-              <strong>👤 {cliente.nome}</strong>
-              <small>{cliente.telefone || 'sem telefone'}</small>
-            </div>
-            <button type="button" className="secundario" onClick={() => { setCliente(null); setAnimalId('') }}>Trocar</button>
-          </div>
-        ) : (
-          <>
-            <div className="com-botao">
-              <input
-                type="search"
-                placeholder="Buscar por nome ou telefone"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                autoComplete="off"
-              />
-              <button type="button" className="primario" onClick={() => setModal('novo-cliente')}>+ Novo</button>
-            </div>
-            {busca.trim() && (
-              <ul className="lista-clientes resultados">
-                {encontrados.length === 0 ? (
-                  <li className="sub nenhum">Nenhum cliente encontrado. Use "+ Novo" para cadastrar.</li>
-                ) : encontrados.map((c) => (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => escolherCliente(c)}>
-                      <div><strong>{c.nome}</strong><small>{c.telefone || 'sem telefone'}</small></div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        <EscolherCliente
+          clientes={clientes}
+          cliente={cliente}
+          onEscolher={escolherCliente}
+          onCadastrado={(c) => setClientes((l) => [...l, c])}
+        />
 
         {/* ---------- animal ---------- */}
         {cliente && (
@@ -336,13 +293,6 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
         </button>
       </form>
 
-      {modal === 'novo-cliente' && (
-        <ClienteForm
-          cliente={/\d{3,}/.test(busca) ? { telefone: busca.trim() } : { nome: busca.trim() }}
-          onCancelar={() => setModal(null)}
-          onSalvo={(c) => { setModal(null); setClientes((l) => [...l, c]); escolherCliente(c) }}
-        />
-      )}
       {modal === 'editar-cliente' && cliente && (
         <ClienteForm
           cliente={cliente}

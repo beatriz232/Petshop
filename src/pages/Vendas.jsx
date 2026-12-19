@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from '../supabase'
+import { supabase, buscarTudo } from '../supabase'
 import {
   FORMAS, brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias,
   lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, horaAgora,
@@ -11,6 +11,7 @@ import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
 import { avisarPlanilhaBaixada } from '../avisos'
 import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
 import { useSeguirHoje } from '../hoje'
+import EscolherCliente from '../components/EscolherCliente'
 
 const CHAVE_TAXA = 'petshop-ultima-taxa-entrega'
 const CAMPOS_ENTREGA = ['telefone', 'endereco', 'bairro', 'ponto_referencia']
@@ -38,7 +39,7 @@ export default function Vendas() {
   const [idVenda, setIdVenda] = useState(novoId())
   const [itens, setItens] = useState([itemVazio()])
   const [forma, setForma] = useState('Dinheiro')
-  const [clienteNome, setClienteNome] = useState('')
+  const [cliente, setCliente] = useState(null) // escolhido na lista (nunca pelo nome digitado)
   const [dataVenda, setDataVenda] = useState(hoje())
   const [comEntrega, setComEntrega] = useState(false)
   const [ent, setEnt] = useState(entregaVazia())
@@ -60,7 +61,8 @@ export default function Vendas() {
   async function carregarCadastros() {
     const [p, c] = await Promise.all([
       supabase.from('produtos_usados').select('produto, ultimo_preco, ultima_unidade').order('produto'),
-      supabase.from('clientes').select('id, nome, telefone, endereco, bairro, ponto_referencia').order('nome'),
+      buscarTudo(() => supabase.from('clientes').select('id, nome, telefone, endereco, bairro, ponto_referencia').order('nome').order('id'))
+        .then((data) => ({ data }), (error) => ({ error })),
     ])
     if (!p.error) setProdutos(p.data)
     else falha(p.error, { tela: 'Vendas', acao: 'carregar produtos', tipo: 'carregar' })
@@ -133,12 +135,6 @@ export default function Vendas() {
     return m
   }, [produtos])
 
-  const mapaClientes = useMemo(() => {
-    const m = new Map()
-    clientes.forEach((c) => { if (!m.has(c.nome.trim().toLowerCase())) m.set(c.nome.trim().toLowerCase(), c) })
-    return m
-  }, [clientes])
-
   function alterarItem(i, campo, valor) {
     setSucesso('')
     setItens((lista) => {
@@ -168,29 +164,24 @@ export default function Vendas() {
   const totalForm = totalItens + (isFinite(taxaCent) && taxaCent > 0 ? taxaCent : 0)
   const trocoCent = comEntrega && forma === 'Dinheiro' && ent.troco_para.trim() ? lerCentavos(ent.troco_para) : null
 
+  // cliente escolhido, com os dados mais recentes da lista (atualização automática)
+  const clienteSel = (cliente && clientes.find((c) => c.id === cliente.id)) || cliente
+
   // ---- entrega: preenche com os dados do cadastro do cliente ----
-  const clienteSel = mapaClientes.get(clienteNome.trim().toLowerCase()) || null
-  const ultimoClienteRef = useRef(null)
-  useEffect(() => {
-    if (!comEntrega) return
-    const id = clienteSel?.id || null
-    if (id === ultimoClienteRef.current) return
-    if (clienteSel) {
-      setEnt((e) => ({ ...e, ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, clienteSel[k] || ''])) }))
-    } else if (ultimoClienteRef.current) {
-      // trocou de um cliente cadastrado para um nome novo: limpa
-      setEnt((e) => ({ ...e, ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, ''])) }))
-    }
-    ultimoClienteRef.current = id
-  }, [comEntrega, clienteSel?.id])
+  const dadosEntregaDe = (c) => Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, c?.[k] || '']))
+
+  function escolherCliente(c) {
+    setCliente(c)
+    setSucesso('')
+    if (comEntrega) setEnt((e) => ({ ...e, ...dadosEntregaDe(c) }))
+  }
 
   function ligarEntrega(ligar) {
     setComEntrega(ligar)
     setSucesso('')
     if (ligar) {
-      ultimoClienteRef.current = null
       setAtualizarCadastro(true)
-      setEnt((e) => ({ ...e, taxa: e.taxa || localStorage.getItem(CHAVE_TAXA) || '' }))
+      setEnt((e) => ({ ...e, ...dadosEntregaDe(clienteSel), taxa: e.taxa || localStorage.getItem(CHAVE_TAXA) || '' }))
     }
   }
   const alterarEnt = (campo, valor) => setEnt((e) => ({ ...e, [campo]: valor }))
@@ -225,13 +216,12 @@ export default function Vendas() {
       })
     }
 
-    const nome = clienteNome.trim()
-    if (forma === 'A prazo' && !nome) return setErro('Venda "A prazo": informe o cliente.')
+    const nome = clienteSel?.nome || ''
+    if (forma === 'A prazo' && !clienteSel) return setErro('Venda "A prazo": escolha o cliente.')
     if (!dataVenda) return setErro('Informe a data da venda.')
-    const cliente = nome ? mapaClientes.get(nome.toLowerCase()) : null
 
     if (comEntrega) {
-      if (!nome) return setErro('Entrega: informe o cliente.')
+      if (!clienteSel) return setErro('Entrega: escolha o cliente.')
       if (!ent.endereco.trim()) return setErro('Entrega: informe o endereço.')
       if (!isFinite(taxaCent) || taxaCent < 0) return setErro('Entrega: taxa inválida (deixe em branco se não cobrar).')
       if (trocoCent !== null) {
@@ -244,8 +234,8 @@ export default function Vendas() {
       p_id: idVenda,
       p_data: dataVenda,
       p_forma: forma,
-      p_cliente_id: cliente?.id ?? null,
-      p_cliente_nome: cliente ? null : nome || null,
+      p_cliente_id: clienteSel?.id ?? null,
+      p_cliente_nome: null, // nunca escolher/criar cliente pelo nome digitado
       p_itens: payload,
     }
     // dados congelados: "Tentar de novo" repete exatamente esta venda
@@ -259,8 +249,7 @@ export default function Vendas() {
             horario_desejado: ent.horario_desejado.trim(),
             observacoes: ent.observacoes.trim(),
             troco_para: trocoCent !== null ? reais(trocoCent) : null,
-            // cliente novo: sempre grava o endereço no cadastro
-            atualizar_cadastro: !cliente || (difereDoCadastro && atualizarCadastro),
+            atualizar_cadastro: difereDoCadastro && atualizarCadastro,
           },
         }
       : base
@@ -285,7 +274,6 @@ export default function Vendas() {
         setSucesso(
           `✓ Venda de ${brl(v.total)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
           textoTroco(v) +
-          (nome && !cliente ? ' Cliente novo cadastrado.' : '') +
           (entrega ? ' 🚚 Entrega criada (veja na aba Entregas).' : '')
         )
         if (entrega && taxaTxt) localStorage.setItem(CHAVE_TAXA, taxaTxt)
@@ -293,7 +281,7 @@ export default function Vendas() {
         setEnt(entregaVazia())
         setIdVenda(novoId())
         setItens([itemVazio()])
-        setClienteNome('')
+        setCliente(null)
         setForma('Dinheiro')
         setDataVenda(hoje()) // a próxima venda volta para hoje
         carregarCadastros()
@@ -326,7 +314,6 @@ export default function Vendas() {
     const doTipo = vendas.filter((v) => v.forma_pagamento === f)
     return { forma: f, qtd: doTipo.length, total: somarReais(doTipo, (v) => v.total) }
   })
-  const clienteNovo = clienteNome.trim() && !mapaClientes.get(clienteNome.trim().toLowerCase())
 
   return (
     <div className="grade-vendas">
@@ -336,9 +323,6 @@ export default function Vendas() {
         <form onSubmit={salvar} noValidate>
           <datalist id="lista-produtos">
             {produtos.map((p) => <option key={p.produto} value={p.produto} />)}
-          </datalist>
-          <datalist id="lista-clientes">
-            {clientes.map((c) => <option key={c.id} value={c.nome}>{c.telefone || ''}</option>)}
           </datalist>
 
           <div className="itens">
@@ -421,15 +405,13 @@ export default function Vendas() {
 
           <label>
             Cliente {forma === 'A prazo' || comEntrega ? <b className="obrigatorio">(obrigatório)</b> : <span className="sub">(opcional)</span>}
-            <input
-              list="lista-clientes"
-              placeholder="Nome do cliente"
-              autoComplete="off"
-              value={clienteNome}
-              onChange={(e) => setClienteNome(e.target.value)}
-            />
           </label>
-          {clienteNovo && <p className="dica">Cliente novo — será cadastrado automaticamente ao salvar.</p>}
+          <EscolherCliente
+            clientes={clientes}
+            cliente={clienteSel}
+            onEscolher={escolherCliente}
+            onCadastrado={(c) => setClientes((l) => [...l, c])}
+          />
 
           {/* ---------- entrega ---------- */}
           <label className="checagem grande-check">
@@ -438,7 +420,7 @@ export default function Vendas() {
           </label>
           {comEntrega && (
             <div className="caixa-busca">
-              {!clienteNome.trim() && <p className="dica">Informe o cliente acima: os dados de entrega vêm do cadastro dele.</p>}
+              {!clienteSel && <p className="dica">Escolha o cliente acima: os dados de entrega vêm do cadastro dele.</p>}
               <label>
                 Telefone
                 <input inputMode="tel" value={ent.telefone} onChange={(e) => alterarEnt('telefone', e.target.value)} placeholder="(00) 00000-0000" />
@@ -463,7 +445,6 @@ export default function Vendas() {
                   Atualizar estes dados no cadastro do cliente
                 </label>
               )}
-              {clienteNovo && <p className="sub">Os dados acima serão salvos no cadastro do cliente novo.</p>}
               <div className="grade-filtros">
                 <label>
                   Taxa de entrega

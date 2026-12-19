@@ -160,7 +160,7 @@ Sempre que você fizer `git push` com alterações, a Vercel atualiza o site soz
 1. Na aba **Vendas**, digite o nome do produto. Se já vendeu antes, o sistema sugere o nome e preenche o último preço e a unidade.
 2. Escolha **un** (unidade) ou **kg**. Em kg, use vírgula: `0,5` ou `2,350`.
 3. Use **+ Adicionar item** para mais produtos.
-4. Escolha a forma de pagamento. Em **A prazo**, o cliente é obrigatório (se for um nome novo, ele é cadastrado automaticamente).
+4. Escolha a forma de pagamento e, se quiser, o cliente: digite parte do nome ou do telefone e **toque no cliente certo na lista** (ela mostra nome, telefone e bairro, para não confundir clientes com o mesmo nome). Cliente novo: botão **+ Novo cliente**. Em **A prazo** e com **Entrega**, o cliente é obrigatório.
 5. Confira o **Total da venda** e toque em **Salvar venda**.
 6. Só aparece a mensagem verde **"✓ Venda … salva com sucesso"** quando o banco confirmar. Se aparecer um aviso vermelho (ex.: sem internet), **o formulário continua preenchido** — é só tentar de novo. O sistema não duplica a venda se você tocar em salvar duas vezes.
 
