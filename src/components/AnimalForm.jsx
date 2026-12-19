@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { PORTES, novoId } from '../utils'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 
 // Cadastro/edição de animal de um cliente, exibido em um modal.
 export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
@@ -13,8 +13,12 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
   const [salvando, setSalvando] = useState(false)
   const idRef = useRef(animal?.id || novoId()) // id gerado aqui: repetir não duplica
 
+  // "Tentar de novo" (rodapé) grava o formulário como está agora
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
+    e?.stopPropagation() // não envia o formulário da tela que abriu esta janela
     if (!nome.trim()) return setErro('Informe o nome do animal.')
     if (!porte) return setErro('Escolha o porte.')
     setSalvando(true)
@@ -31,12 +35,13 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
       chave: `animal:${id}`,
       tela: 'Cadastro de animal',
       acao: editando ? 'editar animal' : 'cadastrar animal',
+      repetir: repetirComDadosAtuais,
       executar: async () => {
         const res = editando
           ? await supabase.from('animais').update(dados).eq('id', id).select().single()
           : await supabase.from('animais').insert({ id, ...dados, cliente_id: clienteId }).select().single()
-        // já gravado numa tentativa anterior: busca o que está salvo
-        if (res.error?.code === '23505') return supabase.from('animais').select().eq('id', id).single()
+        // já gravado numa tentativa anterior: não duplica, grava por cima os dados atuais
+        if (res.error?.code === '23505') return supabase.from('animais').update(dados).eq('id', id).select().single()
         return res
       },
       aviso: `✓ ${dados.nome} salvo`,
@@ -49,6 +54,7 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
   return (
     <div className="modal-fundo" onClick={onCancelar}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()} noValidate>
+        <fieldset className="campos" disabled={salvando}>
         <h3>{animal?.id ? 'Editar animal' : 'Novo animal'}</h3>
         <label>
           Nome do animal
@@ -78,6 +84,7 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
           <button type="button" onClick={onCancelar}>Cancelar</button>
           <button className="primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
+        </fieldset>
       </form>
     </div>
   )

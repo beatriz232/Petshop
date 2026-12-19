@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import ClienteForm from './ClienteForm'
 
 // Escolha do cliente numa lista (nome + telefone + bairro), para não confundir
@@ -65,12 +66,14 @@ export default function EscolherCliente({ clientes, cliente, onEscolher, onCadas
         </ul>
       )}
 
-      {novo && (
+      {/* fora do formulário da tela (um <form> não pode ficar dentro de outro) */}
+      {novo && createPortal(
         <ClienteForm
           cliente={/\d{3,}/.test(busca) ? { telefone: busca.trim() } : { nome: busca.trim() }}
           onCancelar={() => setNovo(false)}
           onSalvo={(c) => { setNovo(false); setBusca(''); onCadastrado?.(c); onEscolher(c) }}
-        />
+        />,
+        document.body
       )}
     </>
   )

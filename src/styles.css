@@ -73,6 +73,9 @@ button.link {
 }
 button.link.perigo, .perigo { color: var(--perigo); }
 
+/* campos do formulário: travados enquanto salva (nada muda no meio da gravação) */
+fieldset.campos { border: 0; padding: 0; margin: 0; min-width: 0; }
+
 .erro { background: var(--perigo-claro); color: var(--perigo); padding: 12px 14px; border-radius: 10px; font-weight: 600; }
 .sucesso { background: var(--sucesso-claro); color: var(--sucesso); padding: 12px 14px; border-radius: 10px; font-weight: 600; }
 .dica { color: var(--alerta); background: var(--alerta-claro); padding: 8px 12px; border-radius: 8px; font-size: .9rem; }

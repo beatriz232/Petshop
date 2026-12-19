@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { novoId } from '../utils'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 
 // Formulário de cadastro/edição de cliente, exibido em um modal.
 export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
@@ -14,8 +14,12 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   const [salvando, setSalvando] = useState(false)
   const idRef = useRef(cliente?.id || novoId()) // id gerado aqui: repetir não duplica
 
+  // "Tentar de novo" (rodapé) grava o formulário como está agora
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
+    e?.stopPropagation() // não envia o formulário da tela que abriu esta janela
     if (!nome.trim()) return setErro('Informe o nome.')
     setSalvando(true)
     setErro('')
@@ -32,12 +36,13 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
       chave: `cliente:${id}`,
       tela: 'Cadastro de cliente',
       acao: editando ? 'editar cliente' : 'cadastrar cliente',
+      repetir: repetirComDadosAtuais,
       executar: async () => {
         const res = editando
           ? await supabase.from('clientes').update(dados).eq('id', id).select().single()
           : await supabase.from('clientes').insert({ id, ...dados }).select().single()
-        // já gravado numa tentativa anterior: busca o que está salvo
-        if (res.error?.code === '23505') return supabase.from('clientes').select().eq('id', id).single()
+        // já gravado numa tentativa anterior: não duplica, grava por cima os dados atuais
+        if (res.error?.code === '23505') return supabase.from('clientes').update(dados).eq('id', id).select().single()
         return res
       },
       aviso: editando ? `✓ Cadastro de ${dados.nome} atualizado` : `✓ Cliente ${dados.nome} cadastrado`,
@@ -50,6 +55,7 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   return (
     <div className="modal-fundo" onClick={onCancelar}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()}>
+        <fieldset className="campos" disabled={salvando}>
         <h3>{cliente?.id ? 'Editar cliente' : 'Novo cliente'}</h3>
         <label>
           Nome
@@ -76,6 +82,7 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
           <button type="button" onClick={onCancelar}>Cancelar</button>
           <button className="primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
+        </fieldset>
       </form>
     </div>
   )

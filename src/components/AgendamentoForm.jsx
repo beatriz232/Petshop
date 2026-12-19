@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, lerCentavos, emCentavos, reais, novoId } from '../utils'
 import { falha } from '../erros'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, valorSugeridoCentavos, fmtHorario, textoServicos } from '../banhotosa'
 import ClienteForm from './ClienteForm'
 import AnimalForm from './AnimalForm'
@@ -115,8 +115,11 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
   const taxaCent = busca_entrega ? lerCentavos(taxa) : 0
   const total = reais((isFinite(valorCent) ? valorCent : 0) + (isFinite(taxaCent) ? taxaCent : 0))
 
+  // "Tentar de novo" (rodapé) grava o formulário como está agora
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
     if (salvando) return
     setErro('')
     if (!data) return setErro('Informe a data.')
@@ -147,10 +150,14 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
       chave: `agendamento:${id}`,
       tela: 'Banho e Tosa',
       acao: editando ? 'editar agendamento' : 'novo agendamento',
-      executar: () => editando
-        ? supabase.from('agendamentos').update(dados).eq('id', id)
-        : supabase.from('agendamentos').insert({ id, ...dados }),
-      ignorarCodigos: ['23505'], // já gravado numa tentativa anterior (não duplica)
+      repetir: repetirComDadosAtuais,
+      executar: async () => {
+        if (editando) return supabase.from('agendamentos').update(dados).eq('id', id)
+        const r = await supabase.from('agendamentos').insert({ id, ...dados })
+        // já gravado numa tentativa anterior: não duplica, grava por cima os dados atuais
+        if (r.error?.code === '23505') return supabase.from('agendamentos').update(dados).eq('id', id)
+        return r
+      },
       aviso: `✓ Agendamento do ${nomeAnimal} salvo (${fmtData(dados.data).slice(0, 5)} às ${dados.horario})`,
       aoConcluir: () => onSalvo({ id, ...dados }),
     })
@@ -165,6 +172,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
     <div className="pilha">
       <button className="link voltar" onClick={onCancelar}>← Voltar para a agenda</button>
       <form className="cartao" onSubmit={salvar} noValidate>
+        <fieldset className="campos" disabled={salvando}>
         <h2>{editando ? 'Editar agendamento' : 'Novo agendamento'}</h2>
 
         <div className="grade-filtros">
@@ -291,6 +299,7 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
         <button className="primario largo grande" disabled={salvando}>
           {salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Salvar agendamento'}
         </button>
+        </fieldset>
       </form>
 
       {modal === 'editar-cliente' && cliente && (

@@ -5,7 +5,7 @@ import {
   lerEscala, lerCentavos, reais, emCentavos, somarReais, subtotalCentavos, novoId, horaAgora,
 } from '../utils'
 import { falha } from '../erros'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
 import { avisarPlanilhaBaixada } from '../avisos'
@@ -187,8 +187,11 @@ export default function Vendas() {
   const alterarEnt = (campo, valor) => setEnt((e) => ({ ...e, [campo]: valor }))
   const difereDoCadastro = !clienteSel || CAMPOS_ENTREGA.some((k) => ent[k].trim() !== (clienteSel[k] || '').trim())
 
+  // "Tentar de novo" (rodapé) grava o formulário como está agora
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
     if (salvando) return
     setErro('')
     setSucesso('')
@@ -256,12 +259,14 @@ export default function Vendas() {
     const taxaTxt = ent.taxa.trim()
     const entrega = comEntrega
     const id = idVenda
+    const totalEsperado = totalForm // centavos, para conferir com o banco
 
     setSalvando(true)
     const r = await gravar({
       chave: `venda:${id}`,
       tela: 'Vendas',
       acao: 'salvar venda',
+      repetir: repetirComDadosAtuais,
       // grava e depois lê a venda: o aviso e o troco usam o total CONFIRMADO pelo banco
       executar: async () => {
         const gravada = await supabase.rpc(rpc, args)
@@ -270,6 +275,19 @@ export default function Vendas() {
       },
       aviso: (v) => `✓ Venda de ${brl(v.total)} salva${entrega ? ' · entrega criada' : ''}${textoTroco(v)}`,
       aoConcluir: (v) => {
+        // A venda com este número já existia (gravada numa tentativa anterior cuja
+        // resposta se perdeu) e com outro total: o formulário foi alterado depois.
+        // Não limpa nada: as alterações continuam na tela para salvar como venda nova.
+        if (emCentavos(v.total) !== totalEsperado) {
+          setIdVenda(novoId())
+          setErro(
+            `Esta venda já tinha sido gravada antes (a internet caiu na resposta) com ${brl(v.total)}, ` +
+            `diferente do formulário (${brl(reais(totalEsperado))}). As alterações NÃO foram gravadas: confira a venda na lista. ` +
+            'O formulário continua preenchido: se precisar, exclua a venda da lista e salve de novo.'
+          )
+          carregarVendas(dia, true)
+          return
+        }
         setErro('')
         setSucesso(
           `✓ Venda de ${brl(v.total)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
@@ -321,6 +339,7 @@ export default function Vendas() {
       <section className="cartao">
         <h2>Registrar venda</h2>
         <form onSubmit={salvar} noValidate>
+          <fieldset className="campos" disabled={salvando}>
           <datalist id="lista-produtos">
             {produtos.map((p) => <option key={p.produto} value={p.produto} />)}
           </datalist>
@@ -490,6 +509,7 @@ export default function Vendas() {
           <button className="primario largo grande" disabled={salvando}>
             {salvando ? 'Salvando…' : 'Salvar venda'}
           </button>
+          </fieldset>
         </form>
       </section>
 

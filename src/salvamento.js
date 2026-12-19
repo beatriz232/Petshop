@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { falha } from './erros'
 import { avisar } from './avisos'
 
@@ -26,6 +26,9 @@ function mudar(parcial) {
  * - aviso: texto (ou função que recebe data) do aviso de confirmação
  * - chave: identifica a operação (uma nova tentativa com a mesma chave substitui a falha)
  * - ignorarCodigos: erros que significam "já estava salvo" (ex.: '23505')
+ * - repetir(op): o que o "Tentar de novo" faz. Formulários passam a função de
+ *   useRepetirComDadosAtuais, para gravar os dados ATUAIS da tela (e não os da
+ *   tentativa que falhou). Sem repetir, repete a mesma gravação (ex.: excluir).
  * Nunca limpa nada em caso de erro: devolve { ok: false, mensagem } para a tela mostrar.
  */
 export async function gravar(op) {
@@ -45,7 +48,10 @@ export async function gravar(op) {
   if (erro) {
     const mensagem = falha(erro, { tela, acao })
     mudar({
-      falhas: [...estado.falhas.filter((f) => f.chave !== chave), { chave, mensagem, repetir: () => gravar(op) }],
+      falhas: [
+        ...estado.falhas.filter((f) => f.chave !== chave),
+        { chave, mensagem, repetir: op.repetir ? () => op.repetir(op) : () => gravar(op) },
+      ],
     })
     return { ok: false, erro, mensagem }
   }
@@ -60,6 +66,21 @@ export async function gravar(op) {
 // "Tentar de novo": repete todas as gravações que falharam, com os mesmos dados
 export function tentarDeNovo() {
   estado.falhas.forEach((f) => f.repetir())
+}
+
+// Para formulários: devolve a função a passar em gravar({ repetir }).
+// "Tentar de novo" chama de novo o salvar da tela, que lê o formulário como
+// está AGORA. Se a tela já foi fechada, repete a última tentativa (que era o
+// último conteúdo do formulário).
+export function useRepetirComDadosAtuais(salvar) {
+  const salvarAtual = useRef(salvar)
+  useEffect(() => { salvarAtual.current = salvar })
+  const montado = useRef(false)
+  useEffect(() => {
+    montado.current = true
+    return () => { montado.current = false }
+  }, [])
+  return useCallback((op) => (montado.current ? salvarAtual.current() : gravar(op)), [])
 }
 
 export function useSalvamento() {

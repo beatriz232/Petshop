@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
 import { FORMAS, brl, hoje, fmtData } from '../utils'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { estornarPagamento } from '../banhotosa'
 
 // Registrar (ou desfazer) o pagamento de um atendimento de banho e tosa.
@@ -12,6 +12,9 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   const [salvando, setSalvando] = useState(false)
   const nomeAnimal = a.animais?.nome || 'animal'
 
+  // "Tentar de novo" (rodapé) usa a forma e a data escolhidas agora
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvarNoBanco(dados, acao, aviso) {
     setSalvando(true)
     setErro('')
@@ -19,6 +22,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
       chave: `pagamento-agendamento:${a.id}`,
       tela: 'Banho e Tosa',
       acao,
+      repetir: repetirComDadosAtuais,
       executar: () => supabase.from('agendamentos').update(dados).eq('id', a.id),
       aviso,
       aoConcluir: () => onSalvo(),
@@ -28,7 +32,8 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   }
 
   function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
+    e?.stopPropagation()
     if (!forma) return setErro('Escolha a forma de pagamento.')
     if (!data) return setErro('Informe a data.')
     // um pagamento novo encerra um estorno anterior (que sai da Lixeira; fica no Histórico)
@@ -51,6 +56,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   return (
     <div className="modal-fundo" onClick={onCancelar}>
       <form className="cartao modal" onSubmit={salvar} onClick={(e) => e.stopPropagation()} noValidate>
+        <fieldset className="campos" disabled={salvando}>
         <h3>Pagamento — Banho e tosa - {nomeAnimal}</h3>
         <div className="total-form">
           <span>Total</span>
@@ -82,6 +88,7 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
             <button type="button" className="link perigo" onClick={estornar} disabled={salvando}>Estornar pagamento</button>
           </p>
         )}
+        </fieldset>
       </form>
     </div>
   )

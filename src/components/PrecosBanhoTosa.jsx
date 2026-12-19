@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { PORTES, lerCentavos, emCentavos, reais } from '../utils'
 import { falha } from '../erros'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, chavePreco } from '../banhotosa'
 
 const numParaCampo = (n) => (n === undefined || n === null ? '' : (emCentavos(n) / 100).toFixed(2).replace('.', ','))
@@ -34,8 +34,11 @@ export default function PrecosBanhoTosa() {
     setSucesso('')
   }
 
+  // "Tentar de novo" (rodapé) grava os preços como estão agora na tela
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() => salvar())
+
   async function salvar(e) {
-    e.preventDefault()
+    e?.preventDefault()
     setErro('')
     setSucesso('')
     const linhas = []
@@ -54,6 +57,7 @@ export default function PrecosBanhoTosa() {
       chave: 'precos-banho-tosa',
       tela: 'Banho e Tosa',
       acao: 'salvar preços',
+      repetir: repetirComDadosAtuais,
       executar: () => supabase.from('precos_banho_tosa').upsert(linhas, { onConflict: 'chave' }),
       aviso: '✓ Preços salvos',
       aoConcluir: () => { setErro(''); setSucesso('✓ Preços salvos.'); setAlterado(false) },
@@ -66,6 +70,7 @@ export default function PrecosBanhoTosa() {
 
   return (
     <form onSubmit={salvar} noValidate>
+      <fieldset className="campos" disabled={salvando}>
       <div className="cartao">
         <h3>Preços padrão</h3>
         <p className="sub">
@@ -113,6 +118,7 @@ export default function PrecosBanhoTosa() {
           {salvando ? 'Salvando…' : alterado ? 'Salvar preços' : 'Preços salvos'}
         </button>
       </div>
+      </fieldset>
     </form>
   )
 }

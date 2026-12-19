@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import ClienteForm from '../components/ClienteForm'
 import AnimalForm from '../components/AnimalForm'
@@ -6,7 +6,7 @@ import {
   FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerCentavos, emCentavos, reais, novoId,
 } from '../utils'
 import { falha } from '../erros'
-import { gravar } from '../salvamento'
+import { gravar, useRepetirComDadosAtuais } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { textoServicos } from '../banhotosa'
 import { entregaDe, taxaCobrada } from '../entregas'
@@ -91,7 +91,15 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   ].sort(ordenar)
 
   // valorCent: valor em centavos
-  async function registrar(valorCent) {
+  // "Tentar de novo" (rodapé) usa o formulário como está agora
+  // (ou o saldo atual, se o pedido foi "Quitar tudo")
+  const ultimoPedido = useRef('valor') // 'valor' | 'quitar'
+  const repetirComDadosAtuais = useRepetirComDadosAtuais(() =>
+    ultimoPedido.current === 'quitar' ? registrar(saldoCent, 'quitar') : registrar(lerCentavos(valor))
+  )
+
+  async function registrar(valorCent, modo = 'valor') {
+    ultimoPedido.current = modo
     setErro('')
     setSucesso('')
     if (!isFinite(valorCent) || valorCent <= 0) return setErro('Informe um valor válido.')
@@ -105,8 +113,18 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
       chave: `pagamento:${idPag}`,
       tela: 'Cliente',
       acao: 'registrar pagamento',
-      executar: () => supabase.from('pagamentos').insert(linha),
-      ignorarCodigos: ['23505'], // já gravado numa tentativa anterior (não duplica)
+      repetir: repetirComDadosAtuais,
+      executar: async () => {
+        const r = await supabase.from('pagamentos').insert(linha)
+        // já gravado numa tentativa anterior (a resposta se perdeu): não duplica,
+        // e grava por cima os dados atuais do formulário
+        if (r.error?.code === '23505') {
+          return supabase.from('pagamentos')
+            .update({ data: linha.data, valor: linha.valor, forma_pagamento: linha.forma_pagamento })
+            .eq('id', linha.id)
+        }
+        return r
+      },
       aviso: `✓ Pagamento de ${brl(linha.valor)} registrado`,
       aoConcluir: () => {
         setErro('')
@@ -124,7 +142,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
   function quitarTudo() {
     if (saldoCent <= 0) return
     if (!confirm(`Quitar tudo: registrar pagamento de ${brl(saldo)} em ${forma} na data ${fmtData(dataPag)}?`)) return
-    registrar(saldoCent)
+    registrar(saldoCent, 'quitar')
   }
 
   async function excluirPagamento(p) {
@@ -230,6 +248,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
           <div className="cartao">
             <h3>Registrar pagamento</h3>
             <form onSubmit={(e) => { e.preventDefault(); registrar(lerCentavos(valor)) }} noValidate>
+              <fieldset className="campos" disabled={salvando}>
               <label>
                 Valor recebido
                 <input inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
@@ -252,6 +271,7 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
                 </button>
                 <button className="primario" disabled={salvando}>{salvando ? 'Salvando…' : 'Registrar pagamento'}</button>
               </div>
+              </fieldset>
             </form>
           </div>
 
