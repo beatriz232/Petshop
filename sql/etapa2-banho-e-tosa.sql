@@ -7,6 +7,21 @@
 --  Não apaga nem altera nenhuma tabela existente. Pode rodar de novo.
 -- =====================================================================
 
+-- Confere se os arquivos anteriores já foram rodados (senão, para aqui
+-- sem mudar nada e diz qual falta).
+do $$
+begin
+  if to_regclass('public.animais') is null then
+    raise exception 'FALTA RODAR ANTES: sql/etapa1-clientes-animais.sql';
+  end if;
+  if to_regprocedure('public.registrar_historico()') is null then
+    raise exception 'FALTA RODAR ANTES: sql/suporte-historico-erros.sql';
+  end if;
+  if to_regclass('public.relatorios_baixados') is null then
+    raise exception 'FALTA RODAR ANTES: sql/tempo-real-e-lembrete.sql';
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 -- PREÇOS PADRÃO (tela "Configurar preços")
 -- chave: 'Banho|Pequeno', 'Tosa|Grande', ... e 'taxa_busca'
