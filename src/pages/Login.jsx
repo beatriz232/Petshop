@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
-import { mensagemErro } from '../utils'
+import { mensagemDoLogin } from '../erros'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -14,7 +14,7 @@ export default function Login() {
     setEnviando(true)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
     setEnviando(false)
-    if (error) setErro(mensagemErro(error))
+    if (error) setErro(mensagemDoLogin(error))
   }
 
   return (

@@ -126,7 +126,7 @@ export default function Vendas() {
       await baixarPlanilha(nome, [...linhasVendas(data), ...linhasTotais(data)], 'Resumo do dia')
       avisarPlanilhaBaixada(nome)
     } catch (e) {
-      alert(falha(e, { tela: 'Vendas', acao: 'gerar resumo de hoje' }).replace('salvar', 'gerar a planilha'))
+      alert(falha(e, { tela: 'Vendas', acao: 'gerar resumo de hoje', verbo: 'gerar a planilha' }))
     }
     setBaixandoResumo(false)
   }

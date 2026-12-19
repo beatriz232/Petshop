@@ -164,15 +164,6 @@ export function subtotalCentavos(milesimos, centavos) {
 export const somarReais = (lista, valorDe = (x) => x) =>
   reais(lista.reduce((s, x) => s + emCentavos(valorDe(x)), 0))
 
-export function mensagemErro(e) {
-  const msg = e?.message || String(e)
-  if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.'
-  if (ehErroDeConexao(e)) return 'Sem conexão com a internet — o banco NÃO confirmou o salvamento. Verifique a conexão e tente de novo (não vai duplicar).'
-  if (msg.includes('prazo_exige_cliente')) return 'Venda a prazo precisa de um cliente.'
-  if (msg.includes('JWT') || msg.includes('not authenticated')) return 'Sua sessão expirou. Saia e entre de novo.'
-  return msg
-}
-
 // "2 un" / "0,5 kg" / "2,35 kg"
 export function fmtQtd(qtd, unidade) {
   const n = Number(qtd)
@@ -197,9 +188,4 @@ export function novoId() {
     const r = (Math.random() * 16) | 0
     return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
   })
-}
-
-export const ehErroDeConexao = (e) => {
-  const msg = (e?.message || String(e)).toLowerCase()
-  return msg.includes('failed to fetch') || msg.includes('network') || msg.includes('load failed')
 }

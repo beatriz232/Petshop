@@ -70,7 +70,7 @@ export default function Relatorios({ mesInicial }) {
       avisarPlanilhaBaixada(await gerarExcel(dados, r))
       marcarBaixado()
     } catch (e) {
-      alert(falha(e, { tela: 'Relatórios', acao: 'gerar planilha' }).replace('salvar', 'gerar a planilha'))
+      alert(falha(e, { tela: 'Relatórios', acao: 'gerar planilha', verbo: 'gerar a planilha' }))
     }
     setBaixando('')
   }

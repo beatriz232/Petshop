@@ -6,8 +6,20 @@ import { novoId } from './utils'
 const CHAVE = 'petshop-erros-pendentes'
 const MAXIMO = 200
 
-const MSG_SALVAR = 'Não foi possível salvar. Verifique a internet e tente de novo.'
 const MSG_CARREGAR = 'Não foi possível carregar os dados. Verifique a internet e tente de novo.'
+const msgNaoFoiPossivel = (verbo) => `Não foi possível ${verbo}. Verifique a internet e tente de novo.`
+
+// Erros conhecidos, com a mesma mensagem em todas as telas (ou null)
+function mensagemConhecida(msg) {
+  if (msg.includes('prazo_exige_cliente')) return 'Venda a prazo precisa de um cliente.'
+  if (msg.includes('JWT') || msg.includes('not authenticated')) return 'Sua sessão expirou. Saia e entre de novo.'
+  return null
+}
+
+const ehErroDeConexao = (e) => {
+  const msg = (e?.message || String(e)).toLowerCase()
+  return msg.includes('failed to fetch') || msg.includes('network') || msg.includes('load failed')
+}
 
 function lerFila() {
   try { return JSON.parse(localStorage.getItem(CHAVE)) || [] } catch { return [] }
@@ -74,12 +86,20 @@ export async function registrarErro(tela, acao, erro) {
 
 // Registra o erro e devolve a mensagem clara para mostrar ao usuário.
 // tipo: 'salvar' (gravar, excluir, restaurar) ou 'carregar' (ler dados)
-export function falha(erro, { tela, acao, tipo = 'salvar' } = {}) {
+// verbo: troca o "salvar" da mensagem (ex.: 'sair' → "Não foi possível sair. ...")
+export function falha(erro, { tela, acao, tipo = 'salvar', verbo = 'salvar' } = {}) {
   registrarErro(tela, acao, erro)
-  const msg = erro?.message || String(erro)
-  if (msg.includes('prazo_exige_cliente')) return 'Venda a prazo precisa de um cliente.'
-  if (msg.includes('JWT') || msg.includes('not authenticated')) return 'Sua sessão expirou. Saia e entre de novo.'
-  return tipo === 'carregar' ? MSG_CARREGAR : MSG_SALVAR
+  const conhecida = mensagemConhecida(erro?.message || String(erro))
+  if (conhecida) return conhecida
+  return tipo === 'carregar' ? MSG_CARREGAR : msgNaoFoiPossivel(verbo)
+}
+
+// Mensagem da tela de login (não registra o erro: ainda não há usuário logado)
+export function mensagemDoLogin(e) {
+  const msg = e?.message || String(e)
+  if (msg.includes('Invalid login credentials')) return 'E-mail ou senha incorretos.'
+  if (ehErroDeConexao(e)) return 'Sem conexão com a internet — o banco NÃO confirmou o salvamento. Verifique a conexão e tente de novo (não vai duplicar).'
+  return mensagemConhecida(msg) || msg
 }
 
 // Erros inesperados do navegador (fora das telas)

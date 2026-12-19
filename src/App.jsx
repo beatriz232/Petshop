@@ -167,7 +167,7 @@ function SemAutorizacao({ email }) {
 // Sair: mostra o erro se não conseguir (ex.: sem internet)
 async function sair(mostrarErro) {
   const { error } = await supabase.auth.signOut()
-  if (error) mostrarErro(falha(error, { tela: 'Topo', acao: 'sair', tipo: 'salvar' }).replace('salvar', 'sair'))
+  if (error) mostrarErro(falha(error, { tela: 'Topo', acao: 'sair', verbo: 'sair' }))
 }
 
 // Faixa "Já baixou o relatório?": último dia do mês e 5 primeiros dias do seguinte

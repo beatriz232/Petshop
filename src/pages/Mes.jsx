@@ -50,7 +50,7 @@ export default function Mes() {
       avisarPlanilhaBaixada(await gerarExcel(dados, doMes))
       marcarRelatorioBaixado(mes, 'baixou')
     } catch (e) {
-      alert(falha(e, { tela: 'Mês', acao: 'gerar planilha do mês' }).replace('salvar', 'gerar a planilha'))
+      alert(falha(e, { tela: 'Mês', acao: 'gerar planilha do mês', verbo: 'gerar a planilha' }))
     }
     setGerando(false)
   }
