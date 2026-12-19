@@ -6,7 +6,7 @@ import {
 import { falha } from '../erros'
 import { useAtualizacao } from '../realtime'
 import { linhasVendas, baixarPlanilha } from '../planilha'
-import AbrirNoPlanilhas from '../components/AbrirNoPlanilhas'
+import { avisarPlanilhaBaixada } from '../avisos'
 import { marcarRelatorioBaixado } from '../lembrete'
 
 function mudarMes(mes, delta) {
@@ -103,7 +103,6 @@ export default function Mes({ mesInicial }) {
     }
   }, [vendas, pagamentos, mes])
 
-  const [baixado, setBaixado] = useState('')
   const [gerando, setGerando] = useState(false)
 
   async function baixarArquivo() {
@@ -111,7 +110,7 @@ export default function Mes({ mesInicial }) {
     setGerando(true)
     try {
       await baixarPlanilha(nome, linhasVendas(vendas))
-      setBaixado(nome)
+      avisarPlanilhaBaixada(nome)
       marcarRelatorioBaixado(mes, 'baixou')
     } catch (e) {
       alert(falha(e, { tela: 'Mês', acao: 'gerar planilha do mês' }).replace('salvar', 'gerar a planilha'))
@@ -136,7 +135,6 @@ export default function Mes({ mesInicial }) {
         <button className="secundario largo" onClick={baixarArquivo} disabled={carregando || gerando || vendas.length === 0}>
           {gerando ? 'Gerando…' : '📗 Baixar planilha do mês (Google Planilhas)'}
         </button>
-        {baixado && <AbrirNoPlanilhas nomeArquivo={baixado} onFechar={() => setBaixado('')} />}
       </div>
 
       {erro && <p className="erro">{erro} <button className="link" onClick={() => carregar()}>Tentar de novo</button></p>}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, hoje, fmtData, lerNumero, arred, novoId } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, valorSugerido, fmtHorario, textoServicos } from '../banhotosa'
 import ClienteForm from './ClienteForm'
 import AnimalForm from './AnimalForm'
@@ -151,17 +152,23 @@ export default function AgendamentoForm({ agendamento, dataInicial, onSalvo, onC
       observacoes: observacoes.trim() || null,
     }
 
+    const id = idRef.current
+    const nomeAnimal = animal?.nome || 'animal'
     setSalvando(true)
-    const { error } = editando
-      ? await supabase.from('agendamentos').update(dados).eq('id', idRef.current)
-      : await supabase.from('agendamentos').insert({ id: idRef.current, ...dados })
+    const r = await gravar({
+      chave: `agendamento:${id}`,
+      tela: 'Banho e Tosa',
+      acao: editando ? 'editar agendamento' : 'novo agendamento',
+      executar: () => editando
+        ? supabase.from('agendamentos').update(dados).eq('id', id)
+        : supabase.from('agendamentos').insert({ id, ...dados }),
+      ignorarCodigos: ['23505'], // já gravado numa tentativa anterior (não duplica)
+      aviso: `✓ Agendamento do ${nomeAnimal} salvo (${fmtData(dados.data).slice(0, 5)} às ${dados.horario})`,
+      aoConcluir: () => onSalvo({ id, ...dados }),
+    })
     setSalvando(false)
-    // 23505 = já gravado numa tentativa anterior (não duplica)
-    if (error && error.code !== '23505') {
-      // NÃO limpa o formulário
-      return setErro(falha(error, { tela: 'Banho e Tosa', acao: editando ? 'editar agendamento' : 'novo agendamento' }))
-    }
-    onSalvo({ id: idRef.current, ...dados })
+    // NÃO limpa o formulário em caso de erro
+    if (!r.ok) setErro(r.mensagem)
   }
 
   const semEndereco = cliente && !cliente.endereco

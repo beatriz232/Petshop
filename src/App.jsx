@@ -11,6 +11,8 @@ import Historico from './pages/Historico'
 import Relatorios from './pages/Relatorios'
 import { enviarErrosPendentes } from './erros'
 import { iniciarTempoReal, useConexao } from './realtime'
+import StatusSalvamento from './components/StatusSalvamento'
+import Avisos from './components/Avisos'
 import { mesDoLembrete, nomeDoMes, jaBaixou, marcarRelatorioBaixado } from './lembrete'
 
 const ABAS = [
@@ -82,11 +84,12 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <StatusSalvamento className="so-celular" />
         <button className="sair" onClick={() => supabase.auth.signOut()} title={sessao.user.email}>
           Sair
         </button>
       </header>
-      {!conectado && <div className="faixa-conexao" role="status">Sem conexão, tentando reconectar…</div>}
+      {!conectado && navigator.onLine && <div className="faixa-conexao" role="status">Atualização automática reconectando…</div>}
       {lembrete.mes && (
         <div className="faixa-lembrete" role="status">
           <span>📋 Já baixou o relatório de <b>{nomeDoMes(lembrete.mes)}</b>? É sua cópia de segurança.</span>
@@ -106,7 +109,8 @@ export default function App() {
         {aba === 'lixeira' && <Lixeira />}
         {aba === 'historico' && <Historico />}
       </main>
-      <footer className="rodape">✓ Todos os registros são salvos automaticamente.</footer>
+      <footer className="rodape"><StatusSalvamento /></footer>
+      <Avisos />
     </div>
   )
 }

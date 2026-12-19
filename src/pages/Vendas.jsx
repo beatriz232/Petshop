@@ -5,9 +5,10 @@ import {
   lerNumero, arred, novoId, agora,
 } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { linhasVendas, linhasTotais, baixarPlanilha } from '../planilha'
-import AbrirNoPlanilhas from '../components/AbrirNoPlanilhas'
+import { avisarPlanilhaBaixada } from '../avisos'
 import { entregaDe, classeStatusEntrega, trocoDe } from '../entregas'
 
 const CHAVE_TAXA = 'petshop-ultima-taxa-entrega'
@@ -89,7 +90,6 @@ export default function Vendas() {
     return () => clearInterval(t)
   }, [])
   const [baixandoResumo, setBaixandoResumo] = useState(false)
-  const [resumoBaixado, setResumoBaixado] = useState('')
 
   async function baixarResumoHoje() {
     const d = hoje()
@@ -108,7 +108,7 @@ export default function Vendas() {
     const nome = `resumo-${d}.xlsx`
     try {
       await baixarPlanilha(nome, [...linhasVendas(data), ...linhasTotais(data)], 'Resumo do dia')
-      setResumoBaixado(nome)
+      avisarPlanilhaBaixada(nome)
     } catch (e) {
       alert(falha(e, { tela: 'Vendas', acao: 'gerar resumo de hoje' }).replace('salvar', 'gerar a planilha'))
     }
@@ -234,9 +234,10 @@ export default function Vendas() {
       p_cliente_nome: cliente ? null : nome || null,
       p_itens: payload,
     }
-    setSalvando(true)
-    const { error } = comEntrega
-      ? await supabase.rpc('registrar_venda_com_entrega', {
+    // dados congelados: "Tentar de novo" repete exatamente esta venda
+    const rpc = comEntrega ? 'registrar_venda_com_entrega' : 'registrar_venda'
+    const args = comEntrega
+      ? {
           ...base,
           p_entrega: {
             ...Object.fromEntries(CAMPOS_ENTREGA.map((k) => [k, ent[k].trim()])),
@@ -247,39 +248,56 @@ export default function Vendas() {
             // cliente novo: sempre grava o endereço no cadastro
             atualizar_cadastro: !cliente || (difereDoCadastro && atualizarCadastro),
           },
-        })
-      : await supabase.rpc('registrar_venda', base)
+        }
+      : base
+    const total = totalForm
+    const taxaTxt = ent.taxa.trim()
+    const entrega = comEntrega
+
+    setSalvando(true)
+    const r = await gravar({
+      chave: `venda:${idVenda}`,
+      tela: 'Vendas',
+      acao: 'salvar venda',
+      executar: () => supabase.rpc(rpc, args),
+      aviso: `✓ Venda de ${brl(total)} salva${entrega ? ' · entrega criada' : ''}`,
+      aoConcluir: () => {
+        setErro('')
+        setSucesso(
+          `✓ Venda de ${brl(total)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
+          (nome && !cliente ? ' Cliente novo cadastrado.' : '') +
+          (entrega ? ' 🚚 Entrega criada (veja na aba Entregas).' : '')
+        )
+        if (entrega && taxaTxt) localStorage.setItem(CHAVE_TAXA, taxaTxt)
+        setComEntrega(false)
+        setEnt(entregaVazia())
+        setIdVenda(novoId())
+        setItens([itemVazio()])
+        setClienteNome('')
+        setForma('Dinheiro')
+        carregarCadastros()
+        setDia(dataVenda)
+        carregarVendas(dataVenda, true)
+      },
+    })
     setSalvando(false)
-
-    if (error) {
-      // NÃO limpa o formulário: o dono pode tentar de novo
-      return setErro(falha(error, { tela: 'Vendas', acao: 'salvar venda' }))
-    }
-
-    setSucesso(
-      `✓ Venda de ${brl(totalForm)} salva com sucesso (${fmtData(dataVenda)}${nome ? ` · ${nome}` : ''}).` +
-      (nome && !cliente ? ' Cliente novo cadastrado.' : '') +
-      (comEntrega ? ' 🚚 Entrega criada (veja na aba Entregas).' : '')
-    )
-    if (comEntrega && ent.taxa.trim()) localStorage.setItem(CHAVE_TAXA, ent.taxa.trim())
-    setComEntrega(false)
-    setEnt(entregaVazia())
-    setIdVenda(novoId())
-    setItens([itemVazio()])
-    setClienteNome('')
-    setForma('Dinheiro')
-    carregarCadastros()
-    if (dataVenda === dia) carregarVendas(dia)
-    else setDia(dataVenda)
+    // em caso de erro NÃO limpa o formulário: o dono pode tentar de novo
+    if (!r.ok) setErro(r.mensagem)
   }
 
   async function excluir(v) {
     const resumo = v.itens_venda.map((i) => `${fmtQtd(i.quantidade, i.unidade)} ${i.produto}`).join('\n')
     const comEnt = entregaDe(v) ? '\n\nA entrega desta venda também sai da lista de Entregas.' : ''
     if (!confirm(`Mover para a Lixeira a venda de ${brl(v.total)}?\n\n${resumo}${comEnt}\n\nVocê pode restaurá-la depois na aba Lixeira.`)) return
-    const { error } = await supabase.from('vendas').update({ excluido_em: new Date().toISOString() }).eq('id', v.id)
-    if (error) return alert(falha(error, { tela: 'Vendas', acao: 'excluir venda' }))
-    carregarVendas(dia)
+    const r = await gravar({
+      chave: `excluir-venda:${v.id}`,
+      tela: 'Vendas',
+      acao: 'excluir venda',
+      executar: () => supabase.from('vendas').update({ excluido_em: new Date().toISOString() }).eq('id', v.id),
+      aviso: `✓ Venda de ${brl(v.total)} movida para a Lixeira`,
+      aoConcluir: () => carregarVendas(dia, true),
+    })
+    if (!r.ok) alert(r.mensagem)
   }
 
   const totalDia = arred(vendas.reduce((s, v) => s + Number(v.total), 0))
@@ -492,7 +510,6 @@ export default function Vendas() {
               </button>
             </p>
           )}
-          {resumoBaixado && <AbrirNoPlanilhas nomeArquivo={resumoBaixado} onFechar={() => setResumoBaixado('')} />}
 
           <div className="destaque">
             <span>Total do dia</span>

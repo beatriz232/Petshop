@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, buscarTudo } from '../supabase'
 import { brl, fmtData, fmtDataHora, fmtQtd } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { fmtHorario, textoServicos } from '../banhotosa'
 import { entregaDe } from '../entregas'
@@ -63,9 +64,15 @@ export default function Lixeira() {
 
   async function restaurar(tabela, id, descricao) {
     if (!confirm(`Restaurar ${descricao}?`)) return
-    const { error } = await supabase.from(tabela).update({ excluido_em: null }).eq('id', id)
-    if (error) return alert(falha(error, { tela: 'Lixeira', acao: `restaurar (${tabela})` }))
-    carregar()
+    const r = await gravar({
+      chave: `restaurar:${tabela}:${id}`,
+      tela: 'Lixeira',
+      acao: `restaurar (${tabela})`,
+      executar: () => supabase.from(tabela).update({ excluido_em: null }).eq('id', id),
+      aviso: '✓ Restaurado',
+      aoConcluir: () => carregar(true),
+    })
+    if (!r.ok) alert(r.mensagem)
   }
 
   return (

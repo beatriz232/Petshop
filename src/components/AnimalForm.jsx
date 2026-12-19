@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { PORTES } from '../utils'
-import { falha } from '../erros'
+import { PORTES, novoId } from '../utils'
+import { gravar } from '../salvamento'
 
 // Cadastro/edição de animal de um cliente, exibido em um modal.
 export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
@@ -11,6 +11,7 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
   const [observacoes, setObservacoes] = useState(animal?.observacoes || '')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const idRef = useRef(animal?.id || novoId()) // id gerado aqui: repetir não duplica
 
   async function salvar(e) {
     e.preventDefault()
@@ -24,13 +25,25 @@ export default function AnimalForm({ clienteId, animal, onSalvo, onCancelar }) {
       raca: raca.trim() || null,
       observacoes: observacoes.trim() || null,
     }
-    const q = animal?.id
-      ? supabase.from('animais').update(dados).eq('id', animal.id)
-      : supabase.from('animais').insert({ ...dados, cliente_id: clienteId })
-    const { data, error } = await q.select().single()
+    const id = idRef.current
+    const editando = Boolean(animal?.id)
+    const r = await gravar({
+      chave: `animal:${id}`,
+      tela: 'Cadastro de animal',
+      acao: editando ? 'editar animal' : 'cadastrar animal',
+      executar: async () => {
+        const res = editando
+          ? await supabase.from('animais').update(dados).eq('id', id).select().single()
+          : await supabase.from('animais').insert({ id, ...dados, cliente_id: clienteId }).select().single()
+        // já gravado numa tentativa anterior: busca o que está salvo
+        if (res.error?.code === '23505') return supabase.from('animais').select().eq('id', id).single()
+        return res
+      },
+      aviso: `✓ ${dados.nome} salvo`,
+      aoConcluir: (data) => onSalvo(data),
+    })
     setSalvando(false)
-    if (error) return setErro(falha(error, { tela: 'Cadastro de animal', acao: animal?.id ? 'editar animal' : 'cadastrar animal' }))
-    onSalvo(data)
+    if (!r.ok) setErro(r.mensagem)
   }
 
   return (

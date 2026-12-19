@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { PORTES, lerNumero, arred } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { SERVICOS, CHAVE_TAXA, chavePreco } from '../banhotosa'
 
 const numParaCampo = (n) => (n === undefined || n === null ? '' : arred(n).toFixed(2).replace('.', ','))
@@ -49,11 +50,16 @@ export default function PrecosBanhoTosa() {
     }
     if (linhas.length === 0) return
     setSalvando(true)
-    const { error } = await supabase.from('precos_banho_tosa').upsert(linhas, { onConflict: 'chave' })
+    const r = await gravar({
+      chave: 'precos-banho-tosa',
+      tela: 'Banho e Tosa',
+      acao: 'salvar preços',
+      executar: () => supabase.from('precos_banho_tosa').upsert(linhas, { onConflict: 'chave' }),
+      aviso: '✓ Preços salvos',
+      aoConcluir: () => { setErro(''); setSucesso('✓ Preços salvos.'); setAlterado(false) },
+    })
     setSalvando(false)
-    if (error) return setErro(falha(error, { tela: 'Banho e Tosa', acao: 'salvar preços' }))
-    setSucesso('✓ Preços salvos.')
-    setAlterado(false)
+    if (!r.ok) setErro(r.mensagem)
   }
 
   if (carregando) return <p className="sub centralizado">Carregando…</p>

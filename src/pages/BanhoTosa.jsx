@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { brl, hoje, fmtData, nomeDiaSemana, somarDias, arred } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import {
   STATUS, fmtHorario, textoServicos, linkWhatsApp, mensagemConfirmacao, mensagemPronto, classeStatus,
@@ -78,20 +79,33 @@ export default function BanhoTosa() {
       (a.forma_pagamento === 'A prazo' ? '\n\nEle estava "A prazo": o valor sai das Contas a receber do cliente.' : '')
     )) return
     setMudando(a.id)
-    const { error } = await supabase.from('agendamentos').update({ status }).eq('id', a.id)
+    await gravar({
+      chave: `status-agendamento:${a.id}`,
+      tela: 'Banho e Tosa',
+      acao: `mudar status para ${status}`,
+      executar: () => supabase.from('agendamentos').update({ status }).eq('id', a.id),
+      aviso: `✓ ${a.animais?.nome || 'Atendimento'} marcado como ${status}`,
+      aoConcluir: () => {
+        setLista((l) => l.map((x) => (x.id === a.id ? { ...x, status } : x)))
+        // entregou e ainda não pagou: já abre o pagamento
+        if (status === 'Entregue' && !a.forma_pagamento) setPagando({ ...a, status })
+        carregar(true)
+      },
+    })
     setMudando(null)
-    if (error) return alert(falha(error, { tela: 'Banho e Tosa', acao: `mudar status para ${status}` }))
-    setLista((l) => l.map((x) => (x.id === a.id ? { ...x, status } : x)))
-    // entregou e ainda não pagou: já abre o pagamento
-    if (status === 'Entregue' && !a.forma_pagamento) setPagando({ ...a, status })
-    carregar(true)
   }
 
   async function excluir(a) {
     if (!confirm(`Mover para a Lixeira o agendamento do ${a.animais?.nome} (${a.clientes?.nome}) de ${fmtData(a.data)} às ${fmtHorario(a.horario)}?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
-    const { error } = await supabase.from('agendamentos').update({ excluido_em: new Date().toISOString() }).eq('id', a.id)
-    if (error) return alert(falha(error, { tela: 'Banho e Tosa', acao: 'excluir agendamento' }))
-    carregar(true)
+    const r = await gravar({
+      chave: `excluir-agendamento:${a.id}`,
+      tela: 'Banho e Tosa',
+      acao: 'excluir agendamento',
+      executar: () => supabase.from('agendamentos').update({ excluido_em: new Date().toISOString() }).eq('id', a.id),
+      aviso: `✓ Agendamento do ${a.animais?.nome || 'animal'} movido para a Lixeira`,
+      aoConcluir: () => carregar(true),
+    })
+    if (!r.ok) alert(r.mensagem)
   }
 
   if (editando) {

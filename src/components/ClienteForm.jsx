@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../supabase'
-import { falha } from '../erros'
+import { novoId } from '../utils'
+import { gravar } from '../salvamento'
 
 // Formulário de cadastro/edição de cliente, exibido em um modal.
 export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
@@ -11,6 +12,7 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
   const [referencia, setReferencia] = useState(cliente?.ponto_referencia || '')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const idRef = useRef(cliente?.id || novoId()) // id gerado aqui: repetir não duplica
 
   async function salvar(e) {
     e.preventDefault()
@@ -24,13 +26,25 @@ export default function ClienteForm({ cliente, onSalvo, onCancelar }) {
       bairro: bairro.trim() || null,
       ponto_referencia: referencia.trim() || null,
     }
-    const q = cliente?.id
-      ? supabase.from('clientes').update(dados).eq('id', cliente.id)
-      : supabase.from('clientes').insert(dados)
-    const { data, error } = await q.select().single()
+    const id = idRef.current
+    const editando = Boolean(cliente?.id)
+    const r = await gravar({
+      chave: `cliente:${id}`,
+      tela: 'Cadastro de cliente',
+      acao: editando ? 'editar cliente' : 'cadastrar cliente',
+      executar: async () => {
+        const res = editando
+          ? await supabase.from('clientes').update(dados).eq('id', id).select().single()
+          : await supabase.from('clientes').insert({ id, ...dados }).select().single()
+        // já gravado numa tentativa anterior: busca o que está salvo
+        if (res.error?.code === '23505') return supabase.from('clientes').select().eq('id', id).single()
+        return res
+      },
+      aviso: editando ? `✓ Cadastro de ${dados.nome} atualizado` : `✓ Cliente ${dados.nome} cadastrado`,
+      aoConcluir: (data) => onSalvo(data),
+    })
     setSalvando(false)
-    if (error) return setErro(falha(error, { tela: 'Cadastro de cliente', acao: cliente?.id ? 'editar cliente' : 'cadastrar cliente' }))
-    onSalvo(data)
+    if (!r.ok) setErro(r.mensagem)
   }
 
   return (

@@ -273,7 +273,7 @@ button.link.perigo, .perigo { color: var(--perigo); }
 
 /* ---------- avisos do topo e rodapé ---------- */
 .faixa-conexao {
-  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40;
+  position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 40;
   background: #fff4e0; color: var(--alerta); white-space: nowrap;
   font-size: .9rem; font-weight: 600; padding: 8px 16px; border-radius: 999px;
   border: 1px solid #f3dcb0; box-shadow: 0 2px 8px rgba(16, 24, 40, .15);
@@ -289,7 +289,11 @@ button.link.perigo, .perigo { color: var(--perigo); }
   .faixa-lembrete { margin: 10px 10px 0; }
   .faixa-botoes { width: 100%; }
 }
-.rodape { text-align: center; color: var(--suave); font-size: .85rem; padding: 8px 16px 24px; }
+.rodape {
+  position: sticky; bottom: 0; z-index: 15;
+  display: flex; justify-content: center;
+  padding: 6px 12px; background: rgba(244, 246, 248, .95); border-top: 1px solid var(--borda);
+}
 
 /* ---------- banho e tosa ---------- */
 .sem-margem { margin-top: 0; }
@@ -406,3 +410,62 @@ a.botao.mapa { background: #2563eb; color: #fff; }
 .abrir-planilhas ol { margin: 4px 0 10px; padding-left: 22px; }
 .abrir-planilhas li { margin: 3px 0; }
 a.botao.planilhas { background: #188038; color: #fff; }
+
+/* ---------- indicador de salvamento ---------- */
+.status-salvamento {
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center;
+  font-size: .9rem; font-weight: 600; padding: 6px 12px; border-radius: 999px; line-height: 1.3;
+}
+.status-salvamento.ok { color: var(--sucesso); }
+.status-salvamento.salvando { color: var(--alerta); background: var(--alerta-claro); }
+.status-salvamento.falhou { color: #fff; background: var(--perigo); }
+.status-salvamento.offline { color: var(--perigo); background: var(--perigo-claro); }
+.link-status {
+  min-height: 32px; padding: 2px 10px; border-radius: 999px; border: 0;
+  background: #fff; color: var(--perigo); font-weight: 700; text-decoration: underline;
+}
+/* no topo (celular): versão compacta sobre o fundo verde do cabeçalho */
+.topo .status-salvamento { font-size: .8rem; padding: 4px 10px; }
+.topo .status-salvamento.ok { color: var(--sucesso); background: rgba(255, 255, 255, .92); }
+.topo .status-salvamento.salvando { background: var(--alerta-claro); }
+.topo .status-salvamento.offline { background: var(--perigo-claro); }
+/* rodapé sempre no fim da tela, mesmo em páginas curtas */
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.app > .conteudo { flex: 1; width: 100%; }
+.so-celular { display: none; }
+@media (max-width: 600px) {
+  .so-celular { display: flex; }
+  /* linha própria, embaixo das abas */
+  .topo .so-celular { order: 4; flex-basis: 100%; justify-content: center; border-radius: 8px; }
+}
+
+/* ---------- avisos no canto ---------- */
+.avisos {
+  position: fixed; right: 16px; bottom: 60px; z-index: 60;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none;
+}
+.aviso {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: 8px;
+  min-width: 220px; max-width: 340px; padding: 10px 10px 10px 14px; border-radius: 10px;
+  background: #1f2933; color: #fff; box-shadow: 0 4px 14px rgba(16, 24, 40, .25);
+  animation: aviso-entra .18s ease-out;
+}
+.aviso-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.aviso-texto small { color: #cbd5e1; font-size: .8rem; word-break: break-all; }
+.link-aviso {
+  min-height: 28px; padding: 2px 0; border: 0; background: none; color: #7dd3c8;
+  text-decoration: underline; font-weight: 500; text-align: left; font-size: .85rem;
+}
+.aviso-fechar {
+  min-height: 32px; min-width: 32px; padding: 0; border: 0; background: transparent;
+  color: inherit; font-size: 1.3rem; line-height: 1; opacity: .7;
+}
+.como-abrir .aviso-fechar { color: var(--texto); }
+.como-abrir ol { padding-left: 22px; }
+.como-abrir li { margin: 4px 0; }
+@keyframes aviso-entra { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 600px) {
+  .avisos { left: 10px; right: 10px; align-items: stretch; bottom: 56px; }
+  .aviso { max-width: none; }
+}
+@media print { .rodape, .avisos { display: none !important; } }

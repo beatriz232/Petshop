@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
 import { FORMAS, brl, hoje, fmtData } from '../utils'
-import { falha } from '../erros'
+import { gravar } from '../salvamento'
 
 // Registrar (ou desfazer) o pagamento de um atendimento de banho e tosa.
 export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancelar }) {
@@ -11,26 +11,34 @@ export default function PagamentoAgendamento({ agendamento: a, onSalvo, onCancel
   const [salvando, setSalvando] = useState(false)
   const nomeAnimal = a.animais?.nome || 'animal'
 
-  async function gravar(dados, acao) {
+  async function salvarNoBanco(dados, acao, aviso) {
     setSalvando(true)
     setErro('')
-    const { error } = await supabase.from('agendamentos').update(dados).eq('id', a.id)
+    const r = await gravar({
+      chave: `pagamento-agendamento:${a.id}`,
+      tela: 'Banho e Tosa',
+      acao,
+      executar: () => supabase.from('agendamentos').update(dados).eq('id', a.id),
+      aviso,
+      aoConcluir: () => onSalvo(),
+    })
     setSalvando(false)
-    if (error) return setErro(falha(error, { tela: 'Banho e Tosa', acao }))
-    onSalvo()
+    if (!r.ok) setErro(r.mensagem)
   }
 
   function salvar(e) {
     e.preventDefault()
     if (!forma) return setErro('Escolha a forma de pagamento.')
     if (!data) return setErro('Informe a data.')
-    gravar({ forma_pagamento: forma, data_pagamento: data }, 'registrar pagamento do banho e tosa')
+    salvarNoBanco({ forma_pagamento: forma, data_pagamento: data }, 'registrar pagamento do banho e tosa',
+      `✓ Pagamento do ${nomeAnimal} registrado (${forma})`)
   }
 
   function desfazer() {
     if (!confirm(`Desfazer o pagamento (${a.forma_pagamento}) de ${brl(a.total)} do ${nomeAnimal}?` +
       (a.forma_pagamento === 'A prazo' ? '\n\nO valor sai das Contas a receber do cliente.' : ''))) return
-    gravar({ forma_pagamento: null, data_pagamento: null }, 'desfazer pagamento do banho e tosa')
+    salvarNoBanco({ forma_pagamento: null, data_pagamento: null }, 'desfazer pagamento do banho e tosa',
+      `✓ Pagamento do ${nomeAnimal} desfeito`)
   }
 
   return (

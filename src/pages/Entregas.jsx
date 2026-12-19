@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { brl, hoje, fmtData, fmtHora, fmtQtd, nomeDiaSemana, somarDias, arred } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { linkWhatsApp } from '../banhotosa'
 import {
@@ -56,10 +57,15 @@ export default function Entregas() {
       `Cancelar a entrega de ${e.clientes?.nome}?\n\nIsso cancela só a ENTREGA. Se a venda também não aconteceu, exclua a venda na aba Vendas.`
     )) return
     setMudando(e.id)
-    const { error } = await supabase.from('entregas').update({ status }).eq('id', e.id)
+    await gravar({
+      chave: `status-entrega:${e.id}`,
+      tela: 'Entregas',
+      acao: `mudar status para ${status}`,
+      executar: () => supabase.from('entregas').update({ status }).eq('id', e.id),
+      aviso: `✓ Entrega de ${e.clientes?.nome || 'cliente'}: ${status}`,
+      aoConcluir: () => carregar(true),
+    })
     setMudando(null)
-    if (error) return alert(falha(error, { tela: 'Entregas', acao: `mudar status para ${status}` }))
-    carregar(true)
   }
 
   async function copiar(e) {

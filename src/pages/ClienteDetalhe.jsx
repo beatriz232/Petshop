@@ -6,6 +6,7 @@ import {
   FORMAS_PAGAMENTO, brl, hoje, fmtData, fmtQtd, lerNumero, arred, novoId,
 } from '../utils'
 import { falha } from '../erros'
+import { gravar } from '../salvamento'
 import { useAtualizacao } from '../realtime'
 import { textoServicos } from '../banhotosa'
 import { entregaDe } from '../entregas'
@@ -94,22 +95,25 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
     if (valorNum > saldo + 0.004 &&
         !confirm(`O valor (${brl(valorNum)}) é maior que o saldo devedor (${brl(saldo)}). Registrar mesmo assim?`)) return
 
+    const linha = { id: idPag, cliente_id: clienteId, data: dataPag, valor: arred(valorNum), forma_pagamento: forma }
     setSalvando(true)
-    const { error } = await supabase.from('pagamentos').insert({
-      id: idPag,
-      cliente_id: clienteId,
-      data: dataPag,
-      valor: arred(valorNum),
-      forma_pagamento: forma,
+    const r = await gravar({
+      chave: `pagamento:${idPag}`,
+      tela: 'Cliente',
+      acao: 'registrar pagamento',
+      executar: () => supabase.from('pagamentos').insert(linha),
+      ignorarCodigos: ['23505'], // já gravado numa tentativa anterior (não duplica)
+      aviso: `✓ Pagamento de ${brl(linha.valor)} registrado`,
+      aoConcluir: () => {
+        setErro('')
+        setSucesso(`✓ Pagamento de ${brl(linha.valor)} registrado.`)
+        setIdPag(novoId())
+        setValor('')
+        carregar()
+      },
     })
     setSalvando(false)
-    // código 23505 = já gravado numa tentativa anterior (não duplica)
-    if (error && error.code !== '23505') return setErro(falha(error, { tela: 'Cliente', acao: 'registrar pagamento' }))
-
-    setSucesso(`✓ Pagamento de ${brl(valorNum)} registrado.`)
-    setIdPag(novoId())
-    setValor('')
-    carregar()
+    if (!r.ok) setErro(r.mensagem)
   }
 
   function quitarTudo() {
@@ -120,16 +124,28 @@ export default function ClienteDetalhe({ clienteId, onVoltar }) {
 
   async function excluirPagamento(p) {
     if (!confirm(`Mover para a Lixeira o pagamento de ${brl(p.valor)} (${p.forma_pagamento}) de ${fmtData(p.data)}?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
-    const { error } = await supabase.from('pagamentos').update({ excluido_em: new Date().toISOString() }).eq('id', p.id)
-    if (error) return alert(falha(error, { tela: 'Cliente', acao: 'excluir pagamento' }))
-    carregar()
+    const r = await gravar({
+      chave: `excluir-pagamento:${p.id}`,
+      tela: 'Cliente',
+      acao: 'excluir pagamento',
+      executar: () => supabase.from('pagamentos').update({ excluido_em: new Date().toISOString() }).eq('id', p.id),
+      aviso: `✓ Pagamento de ${brl(p.valor)} movido para a Lixeira`,
+      aoConcluir: () => carregar(),
+    })
+    if (!r.ok) alert(r.mensagem)
   }
 
   async function excluirAnimal(an) {
     if (!confirm(`Mover para a Lixeira o animal "${an.nome}"?\n\nVocê pode restaurá-lo depois na aba Lixeira.`)) return
-    const { error } = await supabase.from('animais').update({ excluido_em: new Date().toISOString() }).eq('id', an.id)
-    if (error) return alert(falha(error, { tela: 'Cliente', acao: 'excluir animal' }))
-    carregar()
+    const r = await gravar({
+      chave: `excluir-animal:${an.id}`,
+      tela: 'Cliente',
+      acao: 'excluir animal',
+      executar: () => supabase.from('animais').update({ excluido_em: new Date().toISOString() }).eq('id', an.id),
+      aviso: `✓ ${an.nome} movido para a Lixeira`,
+      aoConcluir: () => carregar(),
+    })
+    if (!r.ok) alert(r.mensagem)
   }
 
   if (carregando && !cliente) return <p className="sub centralizado">Carregando…</p>
