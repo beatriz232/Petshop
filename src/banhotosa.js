@@ -1,5 +1,3 @@
-import { supabase } from './supabase'
-import { gravar } from './salvamento'
 import { fmtData, nomeDiaSemana, emCentavos } from './utils'
 
 export const SERVICOS = ['Banho', 'Tosa', 'Banho e Tosa', 'Tosa higiênica', 'Hidratação', 'Outro']
@@ -68,46 +66,4 @@ export function classeStatus(status) {
     'Entregue': 'neutro-etq',
     'Cancelado': 'perigo-etq',
   }[status] || ''
-}
-
-// ---------------------------------------------------------------------------
-// ESTORNO do pagamento (sql/09_estorno_banho_tosa.sql)
-// O pagamento desfeito fica guardado em estorno_*: aparece na Lixeira (dá para
-// restaurar) e no Histórico. Atendimento pago só pode ser cancelado depois disso.
-// ---------------------------------------------------------------------------
-export function estornarPagamento(a, aoConcluir) {
-  const nome = a.animais?.nome || 'atendimento'
-  return gravar({
-    chave: `estorno-agendamento:${a.id}`,
-    tela: 'Banho e Tosa',
-    acao: 'estornar pagamento do banho e tosa',
-    executar: () => supabase.from('agendamentos').update({
-      estorno_forma: a.forma_pagamento,
-      estorno_data: a.data_pagamento,
-      estornado_em: new Date().toISOString(),
-      forma_pagamento: null,
-      data_pagamento: null,
-    }).eq('id', a.id).not('forma_pagamento', 'is', null),
-    aviso: `✓ Pagamento do ${nome} estornado (está na Lixeira)`,
-    aoConcluir,
-  })
-}
-
-// Desfaz o estorno: o pagamento volta como era
-export function restaurarPagamento(a, aoConcluir) {
-  const nome = a.animais?.nome || 'atendimento'
-  return gravar({
-    chave: `restaurar-estorno:${a.id}`,
-    tela: 'Lixeira',
-    acao: 'restaurar pagamento estornado',
-    executar: () => supabase.from('agendamentos').update({
-      forma_pagamento: a.estorno_forma,
-      data_pagamento: a.estorno_data,
-      estorno_forma: null,
-      estorno_data: null,
-      estornado_em: null,
-    }).eq('id', a.id).is('forma_pagamento', null),
-    aviso: `✓ Pagamento do ${nome} restaurado`,
-    aoConcluir,
-  })
 }

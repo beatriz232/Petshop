@@ -77,7 +77,6 @@ export function falha(erro, { tela, acao, tipo = 'salvar' } = {}) {
   registrarErro(tela, acao, erro)
   const msg = erro?.message || String(erro)
   if (msg.includes('prazo_exige_cliente')) return 'Venda a prazo precisa de um cliente.'
-  if (msg.includes('estorne_antes_de_cancelar')) return 'Estorne o pagamento antes de cancelar o atendimento.'
   if (msg.includes('JWT') || msg.includes('not authenticated')) return 'Sua sessão expirou. Saia e entre de novo.'
   return tipo === 'carregar' ? MSG_CARREGAR : MSG_SALVAR
 }
